@@ -1,6 +1,6 @@
 {
   "name": "@cmoniq/cmoniq-logging",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "The TypeScript variation of the cmon-logging family: composable LogEvent pipeline, stderr-safe console sink, race-free _clog/XDG file sink, JSONL sink, secret redaction, and monotonic cmon_trace ULID correlation",
   "license": "FSL-1.1-ALv2",
   "author": "Simon",
