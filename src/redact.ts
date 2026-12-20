@@ -1,0 +1,176 @@
+import { readFileSync } from "node:fs"
+import { fileURLToPath } from "node:url"
+
+import type { LogEvent, LogFields, LoggedError } from "./types.js"
+
+export const REDACTED = "[REDACTED]"
+
+/** The message of an event whose redaction failed: none of its own text is written. */
+export const REDACTION_FAILED = "[REDACTION FAILED]"
+
+/**
+ * Words that make a field key sensitive wherever they stand in it (`accessToken`, `db_pass`).
+ * A key is compared word by word, so `promptTokens`, `passed` and `author` stay readable.
+ *
+ * The words of the personal data are here as well, so the three languages hide the same field
+ * of a secret and of a person (SRQ-RDC-001).
+ */
+const SENSITIVE_KEY_WORDS: ReadonlySet<string> = new Set([
+  "pass",
+  "password",
+  "passwd",
+  "passphrase",
+  "secret",
+  "secrets",
+  "token",
+  "apikey",
+  "auth",
+  "authorization",
+  "cookie",
+  "cookies",
+  "credential",
+  "credentials",
+  "email",
+  "phone",
+  "iban",
+])
+
+/** Neighbouring words that make a field key sensitive together (`apiKey`, `private_key`). */
+const SENSITIVE_KEY_PAIRS: readonly (readonly [string, string])[] = [
+  ["api", "key"],
+  ["private", "key"],
+  ["access", "key"],
+  ["postal", "address"],
+  ["home", "address"],
+]
+
+/** Splits a field key into its lowercase words: `XApiKey` and `x-api-key` both become `x api key`. */
+export function splitKeyWords(key: string): string[] {
+  return key
+    .replace(/([a-z0-9])([A-Z])/g, "$1 $2")
+    .replace(/([A-Z]+)([A-Z][a-z])/g, "$1 $2")
+    .toLowerCase()
+    .split(/[^a-z0-9]+/)
+    .filter((word) => word.length > 0)
+}
+
+/** Whether the value of a field key is always masked by defaultRedact(). */
+export function isSensitiveKey(key: string): boolean {
+  const words = splitKeyWords(key)
+  if (words.some((word) => SENSITIVE_KEY_WORDS.has(word))) return true
+  return words.some((word, i) => SENSITIVE_KEY_PAIRS.some(([first, second]) => word === first && words[i + 1] === second))
+}
+
+/** The rule file that TypeScript, Python and bash share (SRQ-RDC-001). */
+export const REDACT_RULES_PATH = fileURLToPath(new URL("../../../redactor/redact-rules.tsv", import.meta.url))
+
+/** A rule of the shared rule file, compiled: its match is written as `before` + `[REDACTED]` + `after`. */
+interface RedactRule {
+  readonly name: string
+  readonly pattern: RegExp
+  /** The number of the group that holds `after`; `before` is always group 1. */
+  readonly afterGroup: number
+}
+
+/** Counts the groups a pattern opens: every `(` that no backslash escapes. */
+export function countGroups(pattern: string): number {
+  let count = 0
+  for (let i = 0; i < pattern.length; i++) {
+    if (pattern[i] === "\\") i++
+    else if (pattern[i] === "(") count++
+  }
+  return count
+}
+
+/** Reads the shared rule file; each line becomes `(before)secret(after)` with the flags it names. */
+export function loadRedactRules(path: string = REDACT_RULES_PATH): RedactRule[] {
+  const rules: RedactRule[] = []
+  for (const line of readFileSync(path, "utf8").split("\n")) {
+    if (line.trim() === "" || line.startsWith("#")) continue
+    const columns = line.split("\t")
+    if (columns.length !== 5) throw new Error(`${path}: the rule "${columns[0]}" has ${columns.length} columns instead of 5`)
+    const [name, flags, before, secret, after] = columns
+    rules.push({
+      name,
+      pattern: new RegExp(`(${before})${secret}(${after})`, flags === "i" ? "gi" : "g"),
+      afterGroup: 2 + countGroups(before) + countGroups(secret),
+    })
+  }
+  return rules
+}
+
+// Read on first use: a missing or broken file throws on every line, which the logger writes as
+// [REDACTION FAILED] instead of the text - a log without its rules must not write secrets.
+let redactRules: RedactRule[] | undefined
+
+/** Masks a private key, then every secret the shared rule file describes. */
+export function redactText(text: string): string {
+  redactRules ??= loadRedactRules()
+  let out = text.replace(
+    /-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----[\s\S]*?(?:-----END [A-Z0-9 ]*PRIVATE KEY-----|$)/g,
+    REDACTED,
+  )
+  for (const rule of redactRules) {
+    out = out.replace(rule.pattern, (...match: string[]) => `${match[1]}${REDACTED}${match[rule.afterGroup] ?? ""}`)
+  }
+  return out
+}
+
+function serializeError(err: Error): Record<string, unknown> {
+  const code = (err as NodeJS.ErrnoException).code
+  return {
+    name: err.name || "Error",
+    message: redactText(err.message),
+    ...(typeof code === "string" && code.length > 0 ? { code } : {}),
+  }
+}
+
+function redactValue(value: unknown, seen: WeakSet<object>, depth: number): unknown {
+  if (typeof value === "string") return redactText(value)
+  if (value === null || typeof value !== "object") return value
+  if (value instanceof Error) return serializeError(value)
+  if (value instanceof Date) return value.toISOString()
+  if (depth >= 4 || seen.has(value)) return "[Circular]"
+  seen.add(value)
+
+  if (Array.isArray(value)) {
+    return value.map((item) => redactValue(item, seen, depth + 1))
+  }
+  const copy: Record<string, unknown> = {}
+  for (const [key, entry] of Object.entries(value as Record<string, unknown>)) {
+    copy[key] = isSensitiveKey(key) ? REDACTED : redactValue(entry, seen, depth + 1)
+  }
+  return copy
+}
+
+function redactFields(fields: LogFields): LogFields {
+  const seen = new WeakSet<object>()
+  const copy: Record<string, unknown> = {}
+  for (const [key, value] of Object.entries(fields)) {
+    copy[key] = isSensitiveKey(key) ? REDACTED : redactValue(value, seen, 0)
+  }
+  return copy
+}
+
+/**
+ * Default zero-dependency redactor: masks sensitive field keys, preserves safe
+ * Error metadata (`name`, `code`, redacted `message`), and scrubs inline secrets.
+ */
+export function defaultRedact(event: LogEvent): LogEvent {
+  const message = redactText(event.message)
+  const fields = event.fields ? redactFields(event.fields) : undefined
+  // The details of an error carry the same text as the message and the stack, so they are
+  // scrubbed as well — the stack reaches the archive, where a secret would still lie.
+  let error = event.error
+  if (error) {
+    const redacted: LoggedError = {
+      ...error,
+      message: redactText(error.message),
+      ...(error.stack ? { stack: redactText(error.stack) } : {}),
+      ...(error.cause ? { cause: redactText(error.cause) } : {}),
+    }
+    error = redacted
+  }
+  if (message === event.message && fields === event.fields && error === event.error) return event
+  return { ...event, message, ...(fields ? { fields } : {}), ...(error ? { error } : {}) }
+}

@@ -1,0 +1,43 @@
+import test from "node:test"
+import assert from "node:assert/strict"
+import { spawnSync } from "node:child_process"
+import { readFileSync } from "node:fs"
+import { dirname, join } from "node:path"
+import { countGroups, loadRedactRules, redactText, REDACT_RULES_PATH } from "../src/redact.js"
+import { findBashFamily, PACKAGE_ROOT } from "./helpers.js"
+
+// TST-CLG-020: the shared examples hold for every language, so the three redactors agree.
+const EXAMPLES: readonly (readonly [string, string])[] = readFileSync(join(PACKAGE_ROOT, "test", "redact-examples.tsv"), "utf8")
+  .split("\n")
+  .filter((line) => line.trim() !== "" && !line.startsWith("#"))
+  .map((line) => {
+    const [input, expected] = line.split("\t")
+    return [input, expected] as const
+  })
+
+test("TST-CLG-020: TypeScript writes every shared example as expected", () => {
+  assert.ok(EXAMPLES.length > 10)
+  for (const [input, expected] of EXAMPLES) assert.equal(redactText(input), expected, `input: ${input}`)
+})
+
+test("TST-CLG-020: bash writes every shared example as expected", () => {
+  const formatters = join(dirname(findBashFamily()), "lib", "cmon_logging_formatters.sh")
+  const script = `set -euo pipefail; source "$1"; shift; for input in "$@"; do redact_text "$input"; printf '\\n'; done`
+  const result = spawnSync("bash", ["-c", script, "bash", formatters, ...EXAMPLES.map(([input]) => input)], { encoding: "utf8" })
+  assert.equal(result.status, 0, result.stderr)
+  assert.deepEqual(result.stdout.split("\n").slice(0, -1), EXAMPLES.map(([, expected]) => expected))
+})
+
+test("TST-CLG-020: the rule file is the one every language reads, and a broken one is refused", () => {
+  assert.equal(REDACT_RULES_PATH, join(PACKAGE_ROOT, "..", "redactor", "redact-rules.tsv"))
+  assert.ok(loadRedactRules().length >= 8)
+  assert.throws(() => loadRedactRules(join(PACKAGE_ROOT, "no-such-rules.tsv")), /ENOENT/)
+  assert.equal(countGroups(String.raw`\b(a|b)\(c\)(d)`), 2)
+})
+
+test("TST-CLG-020: bash writes [REDACTION FAILED] when the rule file cannot be read", () => {
+  const formatters = join(dirname(findBashFamily()), "lib", "cmon_logging_formatters.sh")
+  const script = `source "$1"; CLOG_REDACT_RULES_PATH=/nonexistent; load_redact_rules_clog || _CLOG_REDACT_RULES_LOADED=0; redact_text "token=abc"`
+  const result = spawnSync("bash", ["-c", script, "bash", formatters], { encoding: "utf8" })
+  assert.equal(result.stdout, "[REDACTION FAILED]")
+})

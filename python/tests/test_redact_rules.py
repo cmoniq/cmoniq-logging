@@ -1,0 +1,36 @@
+"""TST-CLG-020: the shared examples hold for Python, so the three redactors agree."""
+
+from __future__ import annotations
+
+import unittest
+from pathlib import Path
+
+from cmon_logging.redact import REDACT_RULES_PATH, count_groups, load_redact_rules, redact_text
+
+PACKAGE_ROOT = Path(__file__).resolve().parents[2]
+
+
+def read_examples() -> list[tuple[str, str]]:
+    lines = (PACKAGE_ROOT / "test" / "redact-examples.tsv").read_text(encoding="utf-8").split("\n")
+    pairs = [line.split("\t") for line in lines if line.strip() and not line.startswith("#")]
+    return [(input_text, expected) for input_text, expected in pairs]
+
+
+class RedactRulesTest(unittest.TestCase):
+    def test_python_writes_every_shared_example_as_expected(self) -> None:
+        examples = read_examples()
+        self.assertGreater(len(examples), 10)
+        for input_text, expected in examples:
+            with self.subTest(input=input_text):
+                self.assertEqual(redact_text(input_text), expected)
+
+    def test_the_rule_file_is_shared_and_a_missing_one_is_refused(self) -> None:
+        self.assertEqual(REDACT_RULES_PATH, PACKAGE_ROOT.parent / "redactor" / "redact-rules.tsv")
+        self.assertGreaterEqual(len(load_redact_rules()), 8)
+        with self.assertRaises(FileNotFoundError):
+            load_redact_rules(PACKAGE_ROOT / "no-such-rules.tsv")
+        self.assertEqual(count_groups(r"\b(a|b)\(c\)(d)"), 2)
+
+
+if __name__ == "__main__":
+    unittest.main()

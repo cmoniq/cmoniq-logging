@@ -1,0 +1,29 @@
+# Inputs and the text cmon-logging writes for them (SRQ-CLG-020), one per line: input, a tab, expected.
+# The tests of TypeScript, Python and bash run every line, so the three languages agree.
+approval token: the board answers	approval token: the board answers
+API token: set RATTORNEY_API_TOKEN	API token: set RATTORNEY_API_TOKEN
+token: abcdefghijklmnopqrstuvwxyz0123	token: [REDACTED]
+Token: ABCDEFGHIJKLMNOPQRST and more	Token: [REDACTED] and more
+token=short1 next	token=[REDACTED] next
+password=hunter2hunter2 in the message	password=[REDACTED] in the message
+PASSWORD: hunter2, then	PASSWORD: [REDACTED], then
+secret=abc;rest	secret=[REDACTED];rest
+api_key = 'abc123'	api_key = '[REDACTED]'
+Api-Key: k1	Api-Key: [REDACTED]
+passwordHash computed	passwordHash computed
+Authorization: Bearer abcdefgh12345678	Authorization: Bearer [REDACTED]
+authorization: token xyz	authorization: token [REDACTED]
+basic dXNlcjpwYXNzd29yZA== sent	basic [REDACTED] sent
+a basic idea	a basic idea
+fetch https://user:pa55word@example.com/repo	fetch https://user:[REDACTED]@example.com/repo
+serve https://example.com:8080/path	serve https://example.com:8080/path
+key ghp_abcdefghijklmnopqrstuvwxyz0123 used	key [REDACTED] used
+key glpat-abcdefghij123456 used	key [REDACTED] used
+bad token sk-123456789012345678901234	bad token [REDACTED]
+aws AKIAABCDEFGHIJKLMNOP done	aws [REDACTED] done
+jwt eyJhbGciOiJIUzI1.eyJzdWIiOiIxMjM0.SflKxwRJSMeKKF2QT4f end	jwt [REDACTED] end
+the risk-based task list	the risk-based task list
+token="abc def"	token="[REDACTED] def"
+contact alice.smith@example.org today	contact [REDACTED] today
+iban DE89370400440532013000 sent	iban [REDACTED] sent
+call +49 170 1234567 now	call [REDACTED] now

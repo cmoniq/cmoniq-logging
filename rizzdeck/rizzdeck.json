@@ -1,0 +1,147 @@
+{
+  "schemaVersion": 1,
+  "tool": "cmon-logging",
+  "version": "0.2.0",
+  "skills": [
+    {
+      "id": "use-cmon-logging",
+      "license": "FSL-1.1-ALv2",
+      "title": "Use cmon-logging",
+      "description": {
+        "base": "Applies logging in a project of Simon's through cmon-logging (TypeScript, Python, bash): what to log and where, levels, errors, event names and correlation keys, safety, stdout versus logs, the archives, and the tests that read them. Use when adding or reviewing logging, error handling or a CLI's output in Simon's projects. Not for changing the library itself."
+      },
+      "rizzplay": {
+        "always": false,
+        "priority": "normal",
+        "triggers": [
+          {
+            "promptMatches": "\\blog(s|ging|ger)?\\b|clog_|createLogger|create_logger|console\\.log"
+          },
+          {
+            "commandMatches": "cmon_logging|_clog"
+          }
+        ],
+        "forms": {
+          "brief": "Log through cmon-logging only: one outcome line per piece of work, every boundary and every refusal with structured fields, an error once where it is handled, no secrets, logs on stderr and results through cprint - and a test that reads the archive.",
+          "nudge": "Log through cmon-logging: outcome lines, structured fields, no secrets."
+        }
+      },
+      "sections": [
+        {
+          "id": "intro",
+          "slices": [
+            {
+              "file": "slices/use-intro.md"
+            }
+          ]
+        },
+        {
+          "id": "what",
+          "heading": "What to log, and where",
+          "slices": [
+            {
+              "file": "slices/use-what.md"
+            }
+          ]
+        },
+        {
+          "id": "levels",
+          "heading": "Levels",
+          "slices": [
+            {
+              "file": "slices/use-levels.md"
+            }
+          ]
+        },
+        {
+          "id": "errors",
+          "heading": "Errors",
+          "slices": [
+            {
+              "file": "slices/use-errors.md"
+            }
+          ]
+        },
+        {
+          "id": "names",
+          "heading": "Names and keys",
+          "slices": [
+            {
+              "file": "slices/use-names.md"
+            }
+          ]
+        },
+        {
+          "id": "safety",
+          "heading": "Safety",
+          "slices": [
+            {
+              "file": "slices/use-safety.md"
+            }
+          ]
+        },
+        {
+          "id": "stdout",
+          "heading": "Logs apart from the result",
+          "slices": [
+            {
+              "file": "slices/use-stdout.md"
+            }
+          ]
+        },
+        {
+          "id": "where",
+          "heading": "Where the logs are",
+          "slices": [
+            {
+              "file": "slices/use-where.md"
+            }
+          ]
+        },
+        {
+          "id": "test",
+          "heading": "Test it",
+          "slices": [
+            {
+              "file": "slices/use-test.md"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "establish-a-good-logging-concept",
+      "license": "FSL-1.1-ALv2",
+      "title": "Establish a good logging concept",
+      "description": {
+        "base": "The knowledge of good logging that cmon-logging is built against - 21 items with their sources, and for each one cmon-logging's answer (OK, CHOICE or DEV). Use when changing cmon-logging itself: its TypeScript src/, its Python package or the bash library 03_tools/lib/cmon_logging*.sh. Not for using the library in a project."
+      },
+      "rizzplay": {
+        "always": false,
+        "priority": "normal",
+        "triggers": [
+          {
+            "pathContains": [
+              "08_devOps_projects/cmon-logging/",
+              "03_tools/lib/cmon_logging"
+            ]
+          }
+        ],
+        "forms": {
+          "brief": "Before changing cmon-logging, find the items of the logging concept your change touches: breaking an OK item needs Simon's decision, and a change lands in TypeScript, Python and bash with a test.",
+          "nudge": "Check the logging concept items before changing cmon-logging."
+        }
+      },
+      "sections": [
+        {
+          "id": "concept",
+          "slices": [
+            {
+              "file": "slices/concept.md"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
