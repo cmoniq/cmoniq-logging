@@ -2,6 +2,12 @@
 
 All notable changes to `@cmoniq/cmoniq-logging` are documented in this file.
 
+## 0.3.1 - 2026-12-20
+
+### Fixed
+
+- Bundle `redact-rules.tsv` inside `dist/src/` so standalone npm installs load the redaction rules instead of failing closed with `[REDACTION FAILED]`.
+
 ## 0.3.0 - 2026-12-20
 
 ### Added

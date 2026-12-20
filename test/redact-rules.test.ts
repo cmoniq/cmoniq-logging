@@ -1,8 +1,10 @@
 import test from "node:test"
 import assert from "node:assert/strict"
 import { spawnSync } from "node:child_process"
-import { readFileSync } from "node:fs"
+import { cpSync, mkdtempSync, readFileSync, rmSync } from "node:fs"
+import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
+import { pathToFileURL } from "node:url"
 import { countGroups, loadRedactRules, redactText, REDACT_RULES_PATH } from "../src/redact.js"
 import { findBashFamily, PACKAGE_ROOT } from "./helpers.js"
 
@@ -40,4 +42,18 @@ test("TST-CLG-020: bash writes [REDACTION FAILED] when the rule file cannot be r
   const script = `source "$1"; CLOG_REDACT_RULES_PATH=/nonexistent; load_redact_rules_clog || _CLOG_REDACT_RULES_LOADED=0; redact_text "token=abc"`
   const result = spawnSync("bash", ["-c", script, "bash", formatters], { encoding: "utf8" })
   assert.equal(result.stdout, "[REDACTION FAILED]")
+})
+
+test("TST-CLG-020: built dist/src bundles redact-rules.tsv and redacts without a sibling redactor folder", async () => {
+  const isolated = mkdtempSync(join(tmpdir(), "cmon-logging-standalone-"))
+  try {
+    const pkgDir = join(isolated, "pkg")
+    cpSync(join(PACKAGE_ROOT, "dist", "src"), join(pkgDir, "dist", "src"), { recursive: true })
+    const mod = await import(pathToFileURL(join(pkgDir, "dist", "src", "redact.js")).href)
+    assert.equal(mod.REDACT_RULES_PATH, join(pkgDir, "dist", "src", "redact-rules.tsv"))
+    assert.equal(mod.redactText("hello world"), "hello world")
+    assert.equal(mod.redactText("Bearer " + "x".repeat(16)), "Bearer [REDACTED]")
+  } finally {
+    rmSync(isolated, { recursive: true, force: true })
+  }
 })

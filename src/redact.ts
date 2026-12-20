@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs"
+import { existsSync, readFileSync } from "node:fs"
 import { fileURLToPath } from "node:url"
 
 import type { LogEvent, LogFields, LoggedError } from "./types.js"
@@ -61,8 +61,16 @@ export function isSensitiveKey(key: string): boolean {
   return words.some((word, i) => SENSITIVE_KEY_PAIRS.some(([first, second]) => word === first && words[i + 1] === second))
 }
 
-/** The rule file that TypeScript, Python and bash share (SRQ-RDC-001). */
-export const REDACT_RULES_PATH = fileURLToPath(new URL("../../../redactor/redact-rules.tsv", import.meta.url))
+/** The rule file bundled inside dist/src for standalone npm installs. */
+const BUNDLED_REDACT_RULES_PATH = fileURLToPath(new URL("./redact-rules.tsv", import.meta.url))
+
+/** The rule file that TypeScript, Python and bash share in the monorepo (SRQ-RDC-001). */
+const MONOREPO_REDACT_RULES_PATH = fileURLToPath(new URL("../../../redactor/redact-rules.tsv", import.meta.url))
+
+/** The rule file resolved for this install: monorepo source when present, else bundled dist copy. */
+export const REDACT_RULES_PATH = existsSync(MONOREPO_REDACT_RULES_PATH)
+  ? MONOREPO_REDACT_RULES_PATH
+  : BUNDLED_REDACT_RULES_PATH
 
 /** A rule of the shared rule file, compiled: its match is written as `before` + `[REDACTED]` + `after`. */
 interface RedactRule {
