@@ -37,7 +37,7 @@
     "node": ">=22.0.0"
   },
   "devDependencies": {
-    "@cmoniq/cmoniq-rizzler": "^0.1.0",
+    "@cmoniq/cmoniq-rizzler": "^0.2.0",
     "@types/node": "^24.0.0",
     "typescript": "^5.8.2"
   }
