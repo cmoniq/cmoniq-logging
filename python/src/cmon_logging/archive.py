@@ -13,6 +13,8 @@ from .archive_ops import (
     LOG_DIR_MODE,
     DEFAULT_CLEANUP_INTERVAL_MS,
     DEFAULT_KEEP_DAYS,
+    DEFAULT_KEEP_FAILED_DAYS,
+    DEFAULT_MAX_ARCHIVE_BYTES,
     DEFAULT_MAX_SUMMARY_BYTES,
     append_line,
     cleanup_old_archives,
@@ -161,6 +163,7 @@ class ClogFileSink:
         keep_days: int,
         cleanup_interval_ms: int,
         max_summary_bytes: int,
+        max_archive_bytes: int = DEFAULT_MAX_ARCHIVE_BYTES,
         track_problems_in_git: bool,
         session_key: str | None = None,
         log_dir: str | None = None,
@@ -183,6 +186,12 @@ class ClogFileSink:
             self._format = "text"
         self._ext = ".jsonl" if self._format == "jsonl" else ".log"
         self._is_session_archive = not self._is_child and bool(session_key)
+        # The archive of the running session is written to right now: the cap never evicts it.
+        session_archive_name = (
+            f"session_{sanitize_session_filename(session_key)}{self._ext}"
+            if self._is_session_archive and session_key
+            else None
+        )
 
         if parent_archive:
             self._archive_path = parent_archive
@@ -201,11 +210,17 @@ class ClogFileSink:
                 is_clog_dir=resolved.is_clog_dir,
                 track_problems_in_git=track_problems_in_git,
             )
-            cleanup_old_archives(self._log_dir, now(), keep_days, cleanup_interval_ms)
-            if self._is_session_archive and session_key:
-                self._archive_path = os.path.join(
-                    self._log_dir, f"session_{sanitize_session_filename(session_key)}{self._ext}"
-                )
+            cleanup_old_archives(
+                self._log_dir,
+                now(),
+                keep_days,
+                cleanup_interval_ms,
+                DEFAULT_KEEP_FAILED_DAYS,
+                max_archive_bytes,
+                session_archive_name,
+            )
+            if session_archive_name:
+                self._archive_path = os.path.join(self._log_dir, session_archive_name)
             else:
                 self._archive_path = reserve_archive_path(
                     self._log_dir, format_archive_stamp(now()), safe_name, pid, self._ext
@@ -310,6 +325,7 @@ def create_clog_file_sink(
     keep_days: int = DEFAULT_KEEP_DAYS,
     cleanup_interval_ms: int = DEFAULT_CLEANUP_INTERVAL_MS,
     max_summary_bytes: int = DEFAULT_MAX_SUMMARY_BYTES,
+    max_archive_bytes: int = DEFAULT_MAX_ARCHIVE_BYTES,
     track_problems_in_git: bool = False,
     session_key: str | None = None,
     log_dir: str | None = None,
@@ -327,6 +343,7 @@ def create_clog_file_sink(
         keep_days=keep_days,
         cleanup_interval_ms=cleanup_interval_ms,
         max_summary_bytes=max_summary_bytes,
+        max_archive_bytes=max_archive_bytes,
         track_problems_in_git=track_problems_in_git,
         session_key=session_key,
         log_dir=log_dir,
@@ -339,6 +356,8 @@ __all__ = [
     "ClogFileSink",
     "DEFAULT_CLEANUP_INTERVAL_MS",
     "DEFAULT_KEEP_DAYS",
+    "DEFAULT_KEEP_FAILED_DAYS",
+    "DEFAULT_MAX_ARCHIVE_BYTES",
     "DEFAULT_MAX_SUMMARY_BYTES",
     "DEFAULT_SUMMARY_LEVELS",
     "ResolvedLogDir",

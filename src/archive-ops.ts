@@ -18,6 +18,24 @@ const SCAN_CHUNK_BYTES = 64 * 1024
 const SUMMARY_SUFFIXES = ["_csummary.log", "_csummary.1.log"]
 /** The archive of a run that warned or failed: it is read more often, so it is kept longer (SRQ-CLG-005). */
 const FAILED_ARCHIVE = /_(WARN|ERROR|ERR)\.(log|jsonl)$/
+/** The archive of a run that warned: the cap evicts it after the plain ones. */
+const WARN_ARCHIVE = /_WARN\.(log|jsonl)$/
+/** The archive of a run that failed: the cap evicts it last. */
+const ERROR_ARCHIVE = /_(ERROR|ERR)\.(log|jsonl)$/
+
+/** The environment variable that caps the size of the archive directory of one program. */
+const MAX_ARCHIVE_BYTES_ENV = "CMON_MAX_ARCHIVE_BYTES"
+/** A cap is a plain count of bytes: anything else in the environment is a typo, not a cap. */
+const MAX_ARCHIVE_BYTES_PATTERN = /^[0-9]+$/
+
+/** The tier of the archives the cap evicts first: the plain ones. */
+const TIER_PLAIN = 0
+/** The tier of the archives of the runs that warned: they go after the plain ones. */
+const TIER_WARN = 1
+/** The tier of the archives of the runs that failed: they go last. */
+const TIER_ERROR = 2
+/** The tiers of the eviction, in the order the cap empties them. */
+const EVICTION_TIERS = [TIER_PLAIN, TIER_WARN, TIER_ERROR]
 
 /** Anchored patterns matching ONLY the level column of family text lines, never message text. */
 const TEXT_ERROR_LINE = /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}\.\d{3}[+-]\d{2}:\d{2} \| ERROR    \| /
@@ -32,9 +50,11 @@ export const LOG_DIR_MODE = 0o700
 export const LOG_FILE_MODE = 0o600
 
 export const DEFAULT_KEEP_DAYS = 30
-const DEFAULT_KEEP_FAILED_DAYS = 150
+export const DEFAULT_KEEP_FAILED_DAYS = 150
 export const DEFAULT_CLEANUP_INTERVAL_MS = 24 * 60 * 60 * 1000
 export const DEFAULT_MAX_SUMMARY_BYTES = 10 * 1024 * 1024
+/** The cap of the archive directory of one program: 100 MiB of archives, 0 disables the cap. */
+export const DEFAULT_MAX_ARCHIVE_BYTES = 100 * 1024 * 1024
 
 export function escalateSeverity(current: RunSeverity, next: RunSeverity): RunSeverity {
   if (current === "ERROR" || next === "ERROR") return "ERROR"
@@ -137,9 +157,96 @@ function recordCleanupTime(logDir: string, nowMs: number): void {
 }
 
 /**
+ * Resolves the cap of the archive directory of one program: the explicit option wins, then
+ * `CMON_MAX_ARCHIVE_BYTES`, then the default. A value that is not a count of bytes falls back
+ * to the default, so a typo in the environment never empties the archive directory.
+ */
+export function resolveMaxArchiveBytes(env: NodeJS.ProcessEnv, explicit?: number): number {
+  if (explicit !== undefined) return explicit
+  const raw = env[MAX_ARCHIVE_BYTES_ENV]?.trim()
+  if (!raw || !MAX_ARCHIVE_BYTES_PATTERN.test(raw)) return DEFAULT_MAX_ARCHIVE_BYTES
+  const parsed = Number(raw)
+  return Number.isSafeInteger(parsed) ? parsed : DEFAULT_MAX_ARCHIVE_BYTES
+}
+
+/** An archive of a run that the cap may evict to keep the directory below its size. */
+interface ArchiveCandidate {
+  readonly name: string
+  readonly size: number
+  readonly mtimeMs: number
+}
+
+/** The tier an archive is evicted in: the plain ones go first, the failed ones last. */
+function evictionTier(name: string): number {
+  if (ERROR_ARCHIVE.test(name)) return TIER_ERROR
+  if (WARN_ARCHIVE.test(name)) return TIER_WARN
+  return TIER_PLAIN
+}
+
+/** True for the files the cap may touch: the archives of the runs, never the summary. */
+function isEvictableArchive(name: string): boolean {
+  if (isSummary(name)) return false
+  return name.endsWith(".log") || name.endsWith(".jsonl")
+}
+
+/**
+ * Evicts the archives of the oldest runs until the directory holds no more than `maxBytes`.
+ *
+ * The plain archives go first, then the `_WARN` ones, then the `_ERROR` ones; inside a tier the
+ * oldest file goes first. The summary is never evicted (it rotates by its size), and the archive
+ * of the running session is spared: it is written to right now.
+ */
+function evictToArchiveCap(logDir: string, maxBytes: number, excludeName?: string): void {
+  let entries: string[]
+  try {
+    entries = readdirSync(logDir)
+  } catch {
+    return
+  }
+  const candidates: ArchiveCandidate[] = []
+  let total = 0
+  for (const name of entries) {
+    if (!isEvictableArchive(name)) continue
+    const target = join(logDir, name)
+    let size: number
+    let mtimeMs: number
+    try {
+      const stat = statSync(target)
+      size = stat.size
+      mtimeMs = stat.mtimeMs
+    } catch (err) {
+      if ((err as NodeJS.ErrnoException)?.code === "ENOENT") continue
+      throw err
+    }
+    total += size
+    if (name === excludeName) continue
+    candidates.push({ name, size, mtimeMs })
+  }
+  if (total <= maxBytes) return
+  for (const tier of EVICTION_TIERS) {
+    const inTier = candidates.filter((candidate) => evictionTier(candidate.name) === tier)
+    // The name is compared by code point, so the order does not depend on the locale of the machine.
+    inTier.sort((a, b) => a.mtimeMs - b.mtimeMs || (a.name < b.name ? -1 : a.name > b.name ? 1 : 0))
+    for (const candidate of inTier) {
+      if (total <= maxBytes) return
+      try {
+        unlinkSync(join(logDir, candidate.name))
+      } catch (err) {
+        if ((err as NodeJS.ErrnoException)?.code !== "ENOENT") throw err
+      }
+      total -= candidate.size
+    }
+  }
+}
+
+/**
  * Deletes plain archives older than `keepDays` and the archives of runs that warned or failed
  * older than `keepFailedDays`, throttled to at most once per
  * `cleanupIntervalMs` so high-frequency CLIs don't scan directories on every start.
+ *
+ * The same scan keeps the directory below `maxArchiveBytes` (0 disables the cap): it evicts the
+ * oldest archives until the directory fits, the plain ones first. `excludeName` names the
+ * archive of the running session, which is never evicted.
  */
 export function cleanupOldArchives(
   logDir: string,
@@ -147,34 +254,41 @@ export function cleanupOldArchives(
   keepDays = DEFAULT_KEEP_DAYS,
   cleanupIntervalMs = 0,
   keepFailedDays = DEFAULT_KEEP_FAILED_DAYS,
+  maxArchiveBytes = DEFAULT_MAX_ARCHIVE_BYTES,
+  excludeName?: string,
 ): void {
-  if (keepDays <= 0 || !existsSync(logDir)) return
+  if ((keepDays <= 0 && maxArchiveBytes <= 0) || !existsSync(logDir)) return
   const nowMs = now.getTime()
   if (!shouldRunCleanup(logDir, nowMs, cleanupIntervalMs)) return
 
   const day = 24 * 60 * 60 * 1000
-  const limit = nowMs - keepDays * day
-  const failedLimit = nowMs - keepFailedDays * day
-  let entries: string[]
-  try {
-    entries = readdirSync(logDir)
-  } catch {
-    return
-  }
-  for (const name of entries) {
-    if ((!name.endsWith(".log") && !name.endsWith(".jsonl")) || isSummary(name)) {
-      continue
-    }
-    const target = join(logDir, name)
+  if (keepDays > 0) {
+    const limit = nowMs - keepDays * day
+    const failedLimit = nowMs - keepFailedDays * day
+    let entries: string[]
     try {
-      if (statSync(target).mtimeMs < (FAILED_ARCHIVE.test(name) ? failedLimit : limit)) {
-        unlinkSync(target)
+      entries = readdirSync(logDir)
+    } catch {
+      return
+    }
+    for (const name of entries) {
+      if ((!name.endsWith(".log") && !name.endsWith(".jsonl")) || isSummary(name)) {
+        continue
       }
-    } catch (err) {
-      if ((err as NodeJS.ErrnoException)?.code !== "ENOENT") {
-        throw err
+      const target = join(logDir, name)
+      try {
+        if (statSync(target).mtimeMs < (FAILED_ARCHIVE.test(name) ? failedLimit : limit)) {
+          unlinkSync(target)
+        }
+      } catch (err) {
+        if ((err as NodeJS.ErrnoException)?.code !== "ENOENT") {
+          throw err
+        }
       }
     }
+  }
+  if (maxArchiveBytes > 0) {
+    evictToArchiveCap(logDir, maxArchiveBytes, excludeName)
   }
   recordCleanupTime(logDir, nowMs)
 }

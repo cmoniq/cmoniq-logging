@@ -17,6 +17,7 @@ from .archive import (
     ClogFileSink,
     create_clog_file_sink,
 )
+from .archive_ops import resolve_max_archive_bytes
 from .correlation import (
     InvalidCorrelationValueError,
     correlation_keys_from_env,
@@ -195,6 +196,7 @@ def create_logger(
     keep_days: int = DEFAULT_KEEP_DAYS,
     cleanup_interval_ms: int = DEFAULT_CLEANUP_INTERVAL_MS,
     max_summary_bytes: int = DEFAULT_MAX_SUMMARY_BYTES,
+    max_archive_bytes: int | None = None,
     track_problems_in_git: bool = False,
     redact: bool | Redactor = True,
     sinks: Sequence[LogSink] | None = None,
@@ -262,6 +264,9 @@ def create_logger(
                 keep_days=keep_days,
                 cleanup_interval_ms=cleanup_interval_ms,
                 max_summary_bytes=max_summary_bytes,
+                max_archive_bytes=resolve_max_archive_bytes(
+                    effective_env, max_archive_bytes
+                ),
                 track_problems_in_git=track_problems_in_git,
             )
             sink_list.append(file_sink)

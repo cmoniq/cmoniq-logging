@@ -1,0 +1,162 @@
+import test from "node:test"
+import assert from "node:assert/strict"
+import { existsSync, mkdirSync, readdirSync, statSync, utimesSync, writeFileSync } from "node:fs"
+import { join } from "node:path"
+import {
+  cleanupOldArchives,
+  createLogger,
+  DEFAULT_MAX_ARCHIVE_BYTES,
+  resolveMaxArchiveBytes,
+} from "../src/index.js"
+import { AT, makeDir, testEnv } from "./helpers.js"
+
+/** The day of the clock of the family, so that the ages of the archives are known. */
+const DAY = 24 * 60 * 60 * 1000
+
+/** Writes an archive of a known size and age, so that the cap has something to weigh. */
+function writeArchive(dir: string, name: string, size: number, ageDays = 0): void {
+  const path = join(dir, name)
+  writeFileSync(path, "x".repeat(size))
+  const when = new Date(AT.getTime() - ageDays * DAY)
+  utimesSync(path, when, when)
+}
+
+/** The bytes of the archives that are left in the directory; the summary does not count. */
+function archiveBytes(dir: string): number {
+  let total = 0
+  for (const name of readdirSync(dir)) {
+    if (!name.endsWith(".log") && !name.endsWith(".jsonl")) continue
+    if (name.endsWith("_csummary.log") || name.endsWith("_csummary.1.log")) continue
+    total += statSync(join(dir, name)).size
+  }
+  return total
+}
+
+test("TST-CLG-021: the cap evicts the plain archives first, then the WARN archives, then the ERROR archives", (t) => {
+  const dir = makeDir(t)
+  writeArchive(dir, "20260101_000000_000_plain.log", 2000, 1)
+  writeArchive(dir, "20260101_000000_000_warn_WARN.log", 2000, 1)
+  writeArchive(dir, "20260101_000000_000_fail_ERROR.log", 2000, 1)
+
+  cleanupOldArchives(dir, AT, 30, 0, 150, 2500)
+
+  assert.ok(!existsSync(join(dir, "20260101_000000_000_plain.log")), "the plain archive goes first")
+  assert.ok(!existsSync(join(dir, "20260101_000000_000_warn_WARN.log")), "the WARN archive goes second")
+  assert.ok(existsSync(join(dir, "20260101_000000_000_fail_ERROR.log")), "the ERROR archive goes last")
+  assert.ok(archiveBytes(dir) <= 2500, "the directory fits the cap")
+})
+
+test("TST-CLG-021: the oldest archive of a tier goes first, and archives of the same age go by name", (t) => {
+  const dir = makeDir(t)
+  writeArchive(dir, "20260101_000000_000_old.log", 1000, 5)
+  writeArchive(dir, "20260102_000000_000_new.log", 1000, 1)
+
+  cleanupOldArchives(dir, AT, 30, 0, 150, 1500)
+
+  assert.ok(!existsSync(join(dir, "20260101_000000_000_old.log")), "the older archive goes first")
+  assert.ok(existsSync(join(dir, "20260102_000000_000_new.log")), "the newer archive stays")
+
+  const sameAge = makeDir(t)
+  writeArchive(sameAge, "20260101_000000_000_aaa.log", 1000, 2)
+  writeArchive(sameAge, "20260101_000000_000_bbb.log", 1000, 2)
+
+  cleanupOldArchives(sameAge, AT, 30, 0, 150, 1500)
+
+  assert.ok(!existsSync(join(sameAge, "20260101_000000_000_aaa.log")), "the first name goes first")
+  assert.ok(existsSync(join(sameAge, "20260101_000000_000_bbb.log")), "the second name stays")
+})
+
+test("TST-CLG-021: the summary and the archive of the running session survive the cap", (t) => {
+  const dir = makeDir(t)
+  writeArchive(dir, "demo_csummary.log", 5000)
+  writeArchive(dir, "session_host__abc.log", 5000)
+  writeArchive(dir, "20260101_000000_000_plain.log", 1000, 1)
+
+  cleanupOldArchives(dir, AT, 30, 0, 150, 1000, "session_host__abc.log")
+
+  assert.ok(existsSync(join(dir, "demo_csummary.log")), "the summary is never evicted")
+  assert.ok(existsSync(join(dir, "session_host__abc.log")), "the archive of the running session is never evicted")
+  assert.ok(!existsSync(join(dir, "20260101_000000_000_plain.log")), "the other archive goes")
+})
+
+test("TST-CLG-021: a cap of 0 disables the eviction", (t) => {
+  const dir = makeDir(t)
+  writeArchive(dir, "20260101_000000_000_plain.log", 5000, 1)
+
+  cleanupOldArchives(dir, AT, 30, 0, 150, 0)
+
+  assert.ok(existsSync(join(dir, "20260101_000000_000_plain.log")), "the archive stays")
+})
+
+test("TST-CLG-021: the cap comes from CMON_MAX_ARCHIVE_BYTES, and a broken value falls back to the default", () => {
+  assert.equal(resolveMaxArchiveBytes({}), DEFAULT_MAX_ARCHIVE_BYTES, "no value means the default")
+  assert.equal(resolveMaxArchiveBytes({ CMON_MAX_ARCHIVE_BYTES: "4096" }), 4096, "the environment sets the cap")
+  assert.equal(resolveMaxArchiveBytes({ CMON_MAX_ARCHIVE_BYTES: "0" }), 0, "zero disables the cap")
+  assert.equal(
+    resolveMaxArchiveBytes({ CMON_MAX_ARCHIVE_BYTES: "not a number" }),
+    DEFAULT_MAX_ARCHIVE_BYTES,
+    "a value that is no number falls back to the default",
+  )
+  assert.equal(
+    resolveMaxArchiveBytes({ CMON_MAX_ARCHIVE_BYTES: "-1" }),
+    DEFAULT_MAX_ARCHIVE_BYTES,
+    "a negative value falls back to the default",
+  )
+  assert.equal(
+    resolveMaxArchiveBytes({ CMON_MAX_ARCHIVE_BYTES: "4096" }, 8192),
+    8192,
+    "the option of the logger wins over the environment",
+  )
+})
+
+test("TST-CLG-021: the logger takes the cap from the environment and from its own option", (t) => {
+  const fromEnv = makeDir(t)
+  const envClog = join(fromEnv, "_clog")
+  mkdirSync(envClog, { recursive: true })
+  writeArchive(envClog, "20260101_000000_000_old.log", 4000, 1)
+
+  const envLogger = createLogger({
+    name: "demo",
+    dir: fromEnv,
+    now: () => AT,
+    env: testEnv({ CMON_MAX_ARCHIVE_BYTES: "1000" }),
+    console: false,
+    autoFinalize: false,
+  })
+  t.after(() => envLogger.close())
+
+  assert.ok(!existsSync(join(envClog, "20260101_000000_000_old.log")), "the archive over the cap is evicted")
+
+  const fromOption = makeDir(t)
+  const optionClog = join(fromOption, "_clog")
+  mkdirSync(optionClog, { recursive: true })
+  writeArchive(optionClog, "20260101_000000_000_old.log", 4000, 1)
+
+  const optionLogger = createLogger({
+    name: "demo",
+    dir: fromOption,
+    now: () => AT,
+    env: testEnv({ CMON_MAX_ARCHIVE_BYTES: "1000" }),
+    maxArchiveBytes: 100000,
+    console: false,
+    autoFinalize: false,
+  })
+  t.after(() => optionLogger.close())
+
+  assert.ok(existsSync(join(optionClog, "20260101_000000_000_old.log")), "the option of the logger wins")
+})
+
+test("TST-CLG-021: the cap and the age retention work together", (t) => {
+  const dir = makeDir(t)
+  writeArchive(dir, "20260101_000000_000_old.log", 1000, 40)
+  writeArchive(dir, "20260101_000000_000_recent.log", 4000, 1)
+  writeArchive(dir, "20260101_000000_000_recent_WARN.log", 4000, 1)
+  writeArchive(dir, "20260101_000000_000_old_ERROR.log", 1000, 200)
+
+  cleanupOldArchives(dir, AT, 30, 0, 150, 5000)
+
+  assert.ok(!existsSync(join(dir, "20260101_000000_000_old.log")), "the old plain archive goes by its age")
+  assert.ok(!existsSync(join(dir, "20260101_000000_000_old_ERROR.log")), "the old ERROR archive goes by its age")
+  assert.ok(!existsSync(join(dir, "20260101_000000_000_recent.log")), "the big plain archive goes by the cap")
+  assert.ok(existsSync(join(dir, "20260101_000000_000_recent_WARN.log")), "the WARN archive stays")
+})

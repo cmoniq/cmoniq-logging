@@ -65,13 +65,34 @@ with create_logger(name="my-tool") as log:
    - A run that owns its archive ends with one line, `event=<program>.run.finished outcome=ok|warn|error exit_code=… duration_ms=… warnings=… errors=… build_id=…`, in the archive and the summary but not on the console. It is INFO, or WARN when the run logged an error and ends with the exit code 0 - a failure its caller cannot see. The summary records INFO, SUCCESS, WARN and ERROR. Its caller is `<program>:finalize:0`, because the library writes it itself, not the code of the program.
    - **The build of the run**: `build_id` names the build the run was made of, so that a log can be correlated with the build that produced it. The identity is read once, when the logger is made, from the `build-identity.json` the build path writes next to the built code (the folder of the entry script) - a build that carries no such file is reported as `build_id=unknown`. The identity never comes from git, and a build that is replaced while the run is alive does not change what the run reports.
    - **The exit code**: pass it when the logger closes before the process ends - `log.close(code)` (TypeScript), `logger.close(code)` (Python). Without it, TypeScript takes `process.exitCode`, the close at the exit of the process takes the code the process ends with, Python's `with` takes it from `SystemExit` (any other exception is 1), and bash's EXIT trap takes `$?` (`finalize_clog <code>` from a trap of its own). A code nobody gave is written `exit_code=missing`.
-   - Plain archives are deleted after 30 days, `_WARN` and `_ERROR` archives after 150 days; the summary is never deleted by its age. Retention scans are throttled via `.last_cleanup` (`cleanupIntervalMs`, default 24 h) so high-frequency CLIs don't pay `readdir`/`stat` overhead on every invocation.
+   - Plain archives are deleted after 30 days, `_WARN` and `_ERROR` archives after 150 days; the summary is never deleted by its age. Retention scans are throttled via `.last_cleanup` (`cleanupIntervalMs`, default 24 h) so high-frequency CLIs don't pay `readdir`/`stat` overhead on every invocation. The same scan keeps the directory below its size cap (`maxArchiveBytes`, default 100 MiB).
 4. **Canonical family line format (single-line safe):**
    ```text
    2026-12-05 08:30:00.123+01:00 | INFO     | server:start:42 | simon | server started | port=8080 | cmon_trace=01J8ZC5M4K9W6R7T8Q9V0X1Y2Z
    ```
    The time carries milliseconds and the offset of the zone. Line breaks in messages/fields are escaped (`\n`), every other control character is written as `\u00XX`, and a `|` inside the caller, the user, the message or the fields is escaped (`\|`), so every line splits on ` | ` into the same columns and grep/awk parsers never break. The bash family writes the same escapes. Pass `format: "jsonl"` (or attach `createJsonlSink(...)`) for structured JSON Lines.
 5. **Security & hygiene:** Built-in `defaultRedact` masks sensitive field keys and the inline secrets that `redact-rules.tsv` describes: the bearer token of a header, a url that carries a user and a password, the token prefix of GitHub, the token prefix of OpenAI and the value of a password field. TypeScript, Python and bash read this one file, so the three languages hide the same text; `test/redact-examples.tsv` holds inputs with the text each language must write, and the tests of all three run it. After `token:` a value is hidden only when it looks like a key (20 or more letters, digits or `._~+/=-`), so `approval token: the board` stays readable; `token=` hides any value. A rule file that cannot be read turns every message into `[REDACTION FAILED]` instead of writing it unmasked. A private key spans several lines, which the shared syntax cannot express: TypeScript and Python mask it in their code. A key is split into its words (`accessToken`, `access_token` and `access-token` all become `access token`) and masked when one word is sensitive (`token`, `secret`, `password`, `pass`, `auth`, `authorization`, `cookie`, `credential`, `email`, `phone`, `iban`, …) or two neighbouring words are (`api key`, `private key`, `access key`, `postal address`, `home address`). The words of the personal data are masked as well, so the three languages hide the same field of a secret and of a person. Counts and names that only contain such a word stay readable: `promptTokens`, `passed`, `author`. External `cmon_trace` env values are sanitized to prevent log injection.
+
+## The size of the archive directory
+
+The age of an archive is one way to keep a log folder small; a program that logs often fills its
+folder long before its oldest archive is 30 days old. The family therefore caps the size of the
+archive directory of one program:
+
+- **The cap:** `maxArchiveBytes` (TypeScript), `max_archive_bytes` (Python) - the bytes the
+  archives of the program may hold together. The default is 100 MiB (`104857600`); `0` disables
+  the cap.
+- **The environment:** `CMON_MAX_ARCHIVE_BYTES` sets the cap for every program of the run. A value
+  that is no count of bytes (no number, negative) falls back to the default, so a typo in the
+  environment never empties a log folder. The option of the logger wins over the environment.
+- **The order of the eviction:** the oldest archives go first - the plain ones before the `_WARN`
+  ones, and the `_WARN` ones before the `_ERROR` and `_ERR` ones; inside a tier the oldest file
+  goes first, and files of the same age go by name.
+- **What is never evicted:** the summary (`*_csummary.log`, `*_csummary.1.log`), the archive of the
+  running session, and every file that is not an archive (`*.log`, `*.jsonl`) - `.gitignore`,
+  `.last_cleanup` and the rest stay.
+- **When:** in the same throttled scan that deletes the archives by their age (`cleanupIntervalMs`,
+  default 24 h), so the cap is not paid for on every invocation of a high-frequency CLI.
 
 ## A level the library does not know
 

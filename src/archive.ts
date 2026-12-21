@@ -5,12 +5,15 @@ import {
   cleanupOldArchives,
   DEFAULT_CLEANUP_INTERVAL_MS,
   DEFAULT_KEEP_DAYS,
+  DEFAULT_KEEP_FAILED_DAYS,
+  DEFAULT_MAX_ARCHIVE_BYTES,
   DEFAULT_MAX_SUMMARY_BYTES,
   escalateSeverity,
   LOG_DIR_MODE,
   LOG_FILE_MODE,
   maybeRotateSummary,
   reserveArchivePath,
+  resolveMaxArchiveBytes,
   scanArchiveSeverity,
 } from "./archive-ops.js"
 import { findTestFile } from "./detect-test-run.js"
@@ -119,6 +122,8 @@ export interface ClogFileSinkConfig {
   readonly keepDays: number
   readonly cleanupIntervalMs: number
   readonly maxSummaryBytes: number
+  /** The cap of the size of the archive directory of the program (0 disables the cap). */
+  readonly maxArchiveBytes: number
   readonly trackProblemsInGit: boolean
 }
 
@@ -157,6 +162,11 @@ export function createClogFileSink(config: ClogFileSinkConfig): ClogFileSink {
     : config.format
   const ext = effectiveFormat === "jsonl" ? ".jsonl" : ".log"
   const isSessionArchive = !isChild && Boolean(config.sessionKey)
+  // The archive of the running session is written to right now: the cap never evicts it.
+  const sessionArchiveName =
+    isSessionArchive && config.sessionKey
+      ? `session_${sanitizeSessionFilename(config.sessionKey)}${ext}`
+      : undefined
 
   let logDir: string
   let archivePath: string
@@ -175,9 +185,17 @@ export function createClogFileSink(config: ClogFileSinkConfig): ClogFileSink {
       isClogDir: resolved.isClogDir,
       trackProblemsInGit: config.trackProblemsInGit,
     })
-    cleanupOldArchives(logDir, config.now(), config.keepDays, config.cleanupIntervalMs)
-    if (isSessionArchive && config.sessionKey) {
-      archivePath = join(logDir, `session_${sanitizeSessionFilename(config.sessionKey)}${ext}`)
+    cleanupOldArchives(
+      logDir,
+      config.now(),
+      config.keepDays,
+      config.cleanupIntervalMs,
+      DEFAULT_KEEP_FAILED_DAYS,
+      config.maxArchiveBytes,
+      sessionArchiveName,
+    )
+    if (sessionArchiveName) {
+      archivePath = join(logDir, sessionArchiveName)
     } else {
       archivePath = reserveArchivePath(logDir, formatArchiveStamp(config.now()), safeName, config.pid, ext)
     }
@@ -253,4 +271,12 @@ export function createClogFileSink(config: ClogFileSinkConfig): ClogFileSink {
   }
 }
 
-export { cleanupOldArchives, DEFAULT_CLEANUP_INTERVAL_MS, DEFAULT_KEEP_DAYS, DEFAULT_MAX_SUMMARY_BYTES }
+export {
+  cleanupOldArchives,
+  DEFAULT_CLEANUP_INTERVAL_MS,
+  DEFAULT_KEEP_DAYS,
+  DEFAULT_KEEP_FAILED_DAYS,
+  DEFAULT_MAX_ARCHIVE_BYTES,
+  DEFAULT_MAX_SUMMARY_BYTES,
+  resolveMaxArchiveBytes,
+}

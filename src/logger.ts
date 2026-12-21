@@ -5,6 +5,7 @@ import {
   DEFAULT_KEEP_DAYS,
   DEFAULT_MAX_SUMMARY_BYTES,
   DEFAULT_SUMMARY_LEVELS,
+  resolveMaxArchiveBytes,
   type ClogFileSink,
 } from "./archive.js"
 import { loadedBuildIdentity } from "./build-identity.js"
@@ -115,6 +116,7 @@ export function createLogger(options: LoggerOptions = {}): Logger {
         keepDays: options.keepDays ?? DEFAULT_KEEP_DAYS,
         cleanupIntervalMs: options.cleanupIntervalMs ?? DEFAULT_CLEANUP_INTERVAL_MS,
         maxSummaryBytes: options.maxSummaryBytes ?? DEFAULT_MAX_SUMMARY_BYTES,
+        maxArchiveBytes: resolveMaxArchiveBytes(env, options.maxArchiveBytes),
         trackProblemsInGit: options.trackProblemsInGit ?? false,
       })
       sinks.push(fileSink)

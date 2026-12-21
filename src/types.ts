@@ -142,6 +142,12 @@ export interface LoggerOptions {
   /** Rotate `<name>_csummary.log` to `*_csummary.1.log` when exceeding this size (default: 10 MiB; 0 disables). */
   maxSummaryBytes?: number
   /**
+   * Cap of the size of the archive directory of the program (default: 100 MiB; 0 disables the
+   * cap). Overrides `CMON_MAX_ARCHIVE_BYTES`. The oldest archives go first: the plain ones,
+   * then the `_WARN` ones, then the `_ERROR` ones.
+   */
+  maxArchiveBytes?: number
+  /**
    * When creating `<dir>/_clog/.gitignore`, ignore all logs by default (`false`).
    * Set `true` only to opt into the legacy bash convention tracking `*_WARN.log` and `*_ERROR.log`.
    */
