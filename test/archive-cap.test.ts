@@ -109,6 +109,16 @@ test("TST-CLG-021: the cap comes from CMON_MAX_ARCHIVE_BYTES, and a broken value
     8192,
     "the option of the logger wins over the environment",
   )
+  assert.equal(
+    resolveMaxArchiveBytes({ CMON_MAX_ARCHIVE_BYTES: "9007199254740991" }),
+    9007199254740991,
+    "the largest count the family holds exactly is a cap",
+  )
+  assert.equal(
+    resolveMaxArchiveBytes({ CMON_MAX_ARCHIVE_BYTES: "9007199254740992" }),
+    DEFAULT_MAX_ARCHIVE_BYTES,
+    "a count beyond it falls back to the default",
+  )
 })
 
 test("TST-CLG-021: the logger takes the cap from the environment and from its own option", (t) => {
@@ -163,7 +173,7 @@ test("TST-CLG-021: the cap and the age retention work together", (t) => {
   assert.ok(existsSync(join(dir, "20260101_000000_000_recent_WARN.log")), "the WARN archive stays")
 })
 
-test("file-count cap evicts excess tiny archives plain -> WARN -> ERROR and spares summary/active session", (t) => {
+test("TST-CLG-021: the file-count cap evicts the excess tiny archives, the plain ones before the WARN ones and the WARN ones before the ERROR ones, and spares the summary and the archive of the running session", (t) => {
   const dir = makeDir(t)
   writeArchive(dir, "demo_csummary.log", 200, 1)
   writeArchive(dir, "session_host__live.log", 200, 1)
@@ -187,4 +197,9 @@ test("file-count cap evicts excess tiny archives plain -> WARN -> ERROR and spar
   assert.equal(resolveMaxArchiveFiles({ CMON_MAX_ARCHIVE_FILES: "0" }), 0)
   assert.equal(resolveMaxArchiveFiles({ CMON_MAX_ARCHIVE_FILES: "bad" }), DEFAULT_MAX_ARCHIVE_FILES)
   assert.equal(resolveMaxArchiveFiles({ CMON_MAX_ARCHIVE_FILES: "500" }, 250), 250)
+  assert.equal(
+    resolveMaxArchiveFiles({ CMON_MAX_ARCHIVE_FILES: "9007199254740992" }),
+    DEFAULT_MAX_ARCHIVE_FILES,
+    "a count beyond the largest the family holds exactly falls back to the default",
+  )
 })

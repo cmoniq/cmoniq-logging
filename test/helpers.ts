@@ -1,5 +1,7 @@
 import type { TestContext } from "node:test"
-import { existsSync, mkdtempSync, rmSync } from "node:fs"
+import assert from "node:assert/strict"
+import { spawnSync } from "node:child_process"
+import { existsSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { dirname, join, resolve } from "node:path"
 import { fileURLToPath } from "node:url"
@@ -64,4 +66,40 @@ export function findBashFamily(): string {
   const found = tryFindBashFamily()
   if (found !== null) return found
   throw new Error(`the bash family of the logging family is not found above ${PACKAGE_ROOT}`)
+}
+
+/** Writes a bash script that sources the family and runs the given lines. */
+export function writeBashScript(dir: string, name: string, lines: readonly string[]): string {
+  const script = join(dir, name)
+  writeFileSync(script, ["#!/usr/bin/env bash", "set -euo pipefail", `source "${findBashFamily()}"`, ...lines, ""].join("\n"))
+  return script
+}
+
+/** Runs a bash script and fails the test with its output when it fails. */
+export function runBash(script: string, env: NodeJS.ProcessEnv): void {
+  const result = spawnSync("bash", [script], { env, encoding: "utf8" })
+  assert.equal(result.status, 0, `the bash script ${script} failed: ${result.stderr}${result.stdout}`)
+}
+
+/** Runs a bash script and returns what it wrote to stdout. */
+export function runBashOutput(script: string, env: NodeJS.ProcessEnv): string {
+  const result = spawnSync("bash", [script], { env, encoding: "utf8" })
+  assert.equal(result.status, 0, `the bash script ${script} failed: ${result.stderr}${result.stdout}`)
+  return result.stdout.trim()
+}
+
+/**
+ * The environment of a bash run that is the root of its run: nothing of a parent is inherited. A
+ * run of a test writes below the temp folder (SRQ-CLG-019), so the folder beside the script is named.
+ */
+export function bashRootEnv(t: TestContext, scriptDir: string): NodeJS.ProcessEnv {
+  return { PATH: process.env.PATH, HOME: makeDir(t), USER: "tester", CMON_LOG_DIR: join(scriptDir, "_clog") }
+}
+
+/** Writes an archive of a known size and age, so that the cap has something to weigh. */
+export function writeBashArchive(clogDir: string, name: string, size: number, ageDays = 0): void {
+  const path = join(clogDir, name)
+  writeFileSync(path, "x".repeat(size))
+  const when = new Date(Date.now() - ageDays * 24 * 60 * 60 * 1000)
+  utimesSync(path, when, when)
 }

@@ -34,7 +34,7 @@ deviation.
 | # | What a good logging library gives | Source | cmon-logging | Answer |
 |---|---|---|---|---|
 | C1 | a failure of the logging never fails the program | Stripe canonical log lines | every sink write guarded, the error goes to `onSinkError` | OK |
-| C2 | storage bounded: retention and rotation for everything | OWASP (retention); operations practice | plain archives 30 days, `_WARN`/`_ERROR` 150 days, summary rotates at 10 MB | OK |
+| C2 | storage bounded: retention and rotation for everything | OWASP (retention); operations practice | plain archives 30 days, `_WARN`/`_ERROR` 150 days, summary rotates at 10 MB; the archive folder of a program is capped at 100 MiB and 2000 files, in all three languages | OK |
 | C3 | cheap on the hot path | pino; Twelve-Factor (unbuffered stream) | a synchronous append and a stack walk for the caller, about 40 µs per call: fine for a command, a cost for a service that logs per streamed chunk | CHOICE |
 
 ## D - Correlation

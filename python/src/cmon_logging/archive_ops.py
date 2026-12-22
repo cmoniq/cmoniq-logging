@@ -34,6 +34,10 @@ _MAX_ARCHIVE_BYTES_ENV = "CMON_MAX_ARCHIVE_BYTES"
 _MAX_ARCHIVE_FILES_ENV = "CMON_MAX_ARCHIVE_FILES"
 # A cap is a plain non-negative integer: anything else in the environment is a typo, not a cap.
 _MAX_ARCHIVE_CAP_PATTERN = re.compile(r"^[0-9]+$")
+#: The largest count of bytes or files that every language of the family holds exactly. A count
+#: beyond it is a typo, not a cap: the TypeScript and the bash family fall back to the default
+#: for it, and the Python family does the same.
+_MAX_ARCHIVE_CAP_VALUE = 9007199254740991
 
 # The tier of the archives the cap evicts first: the plain ones.
 _TIER_PLAIN = 0
@@ -166,14 +170,17 @@ def resolve_max_archive_bytes(
 
     The explicit option wins, then `CMON_MAX_ARCHIVE_BYTES`, then the default. A value that is
     not a count of bytes falls back to the default, so a typo in the environment never empties
-    the archive directory.
+    the archive directory; so does a count beyond the largest the family holds exactly.
     """
     if explicit is not None:
         return explicit
     raw = (env.get(_MAX_ARCHIVE_BYTES_ENV) or "").strip()
     if not raw or not _MAX_ARCHIVE_CAP_PATTERN.match(raw):
         return DEFAULT_MAX_ARCHIVE_BYTES
-    return int(raw)
+    value = int(raw)
+    if value > _MAX_ARCHIVE_CAP_VALUE:
+        return DEFAULT_MAX_ARCHIVE_BYTES
+    return value
 
 
 def resolve_max_archive_files(
@@ -181,14 +188,19 @@ def resolve_max_archive_files(
 ) -> int:
     """Resolve the file-count cap of one program's archive directory.
 
-    The explicit option wins, then `CMON_MAX_ARCHIVE_FILES`, then the default.
+    The explicit option wins, then `CMON_MAX_ARCHIVE_FILES`, then the default. A value that is
+    not a count of files falls back to the default, and so does a count beyond the largest the
+    family holds exactly.
     """
     if explicit is not None:
         return explicit
     raw = (env.get(_MAX_ARCHIVE_FILES_ENV) or "").strip()
     if not raw or not _MAX_ARCHIVE_CAP_PATTERN.match(raw):
         return DEFAULT_MAX_ARCHIVE_FILES
-    return int(raw)
+    value = int(raw)
+    if value > _MAX_ARCHIVE_CAP_VALUE:
+        return DEFAULT_MAX_ARCHIVE_FILES
+    return value
 
 
 def _eviction_tier(name: str) -> int:

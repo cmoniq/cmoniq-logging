@@ -94,11 +94,12 @@ archive directory of one program - TypeScript, Python and bash alike:
 - **The cap:** `maxArchiveBytes` / `maxArchiveFiles` (TypeScript), `max_archive_bytes` /
   `max_archive_files` (Python) - the total bytes (default 100 MiB, `104857600`) and file count
   (default `2000`) the archives of the program may hold together; `0` disables either cap. The bash
-  family has no logger that could carry the option and reads the byte cap from the environment alone.
+  family has no logger that could carry the option and reads both caps from the environment alone.
 - **The environment:** `CMON_MAX_ARCHIVE_BYTES` and `CMON_MAX_ARCHIVE_FILES` set the caps for every
-  program of the run. A value that is not a non-negative integer falls back to the default, so a
-  typo in the environment never empties a log folder. The option of the logger wins over the
-  environment.
+  program of the run. A value that is not a non-negative integer falls back to the default, and so
+  does a count beyond the largest the family holds exactly, so a typo in the environment never
+  empties a log folder and the three languages agree on the same value. The option of the logger
+  wins over the environment.
 - **The order of the eviction:** the oldest archives go first - the plain ones before the `_WARN`
   ones, and the `_WARN` ones before the `_ERROR` and `_ERR` ones; inside a tier the oldest file
   goes first, and files of the same age go by name.

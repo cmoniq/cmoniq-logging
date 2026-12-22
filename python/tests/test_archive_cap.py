@@ -107,6 +107,23 @@ class ArchiveCapTest(unittest.TestCase):
             Path(directory, "20260101_000000_000_plain.log").exists(), "the other archive goes"
         )
 
+    def test_a_cap_beyond_the_safe_count_falls_back_to_the_default(self) -> None:
+        self.assertEqual(
+            resolve_max_archive_bytes({"CMON_MAX_ARCHIVE_BYTES": "9007199254740991"}),
+            9007199254740991,
+            "the largest count the family holds exactly is a cap",
+        )
+        self.assertEqual(
+            resolve_max_archive_bytes({"CMON_MAX_ARCHIVE_BYTES": "9007199254740992"}),
+            DEFAULT_MAX_ARCHIVE_BYTES,
+            "a count beyond it falls back to the default, as the typescript family does",
+        )
+        self.assertEqual(
+            resolve_max_archive_files({"CMON_MAX_ARCHIVE_FILES": "9007199254740992"}),
+            DEFAULT_MAX_ARCHIVE_FILES,
+            "a count beyond it falls back to the default, as the typescript family does",
+        )
+
     def test_cap_of_zero_disables_the_eviction(self) -> None:
         directory = Path(make_dir(self))
         write_archive(directory, "20260101_000000_000_plain.log", 5000, 1)
