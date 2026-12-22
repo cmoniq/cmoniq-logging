@@ -1,7 +1,7 @@
 ---
 name: "establish-a-good-logging-concept"
 description: "The knowledge of good logging that cmon-logging is built against - 21 items with their sources, and for each one cmon-logging's answer (OK, CHOICE or DEV). Use when changing cmon-logging itself: its TypeScript src/, its Python package or the bash library 03_tools/lib/cmon_logging*.sh. Not for using the library in a project."
-license: "FSL-1.1-ALv2"
+license: "Apache-2.0"
 ---
 
 # Establish a good logging concept

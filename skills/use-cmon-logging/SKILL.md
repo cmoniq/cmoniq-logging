@@ -1,7 +1,7 @@
 ---
 name: "use-cmon-logging"
 description: "Applies logging in a project of Simon's through cmon-logging (TypeScript, Python, bash): what to log and where, levels, errors, event names and correlation keys, safety, stdout versus logs, the archives, and the tests that read them. Use when adding or reviewing logging, error handling or a CLI's output in Simon's projects. Not for changing the library itself."
-license: "FSL-1.1-ALv2"
+license: "Apache-2.0"
 ---
 
 # Use cmon-logging

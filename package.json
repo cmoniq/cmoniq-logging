@@ -2,7 +2,7 @@
   "name": "@cmoniq/cmoniq-logging",
   "version": "0.5.1",
   "description": "Structured archive logger and parser shared across Cmoniq CLIs",
-  "license": "FSL-1.1-ALv2",
+  "license": "Apache-2.0",
   "author": "Simon",
   "type": "module",
   "main": "./dist/src/index.js",

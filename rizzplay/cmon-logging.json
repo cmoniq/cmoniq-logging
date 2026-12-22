@@ -3,14 +3,14 @@
   "tool": "cmon-logging",
   "version": "0.2.0",
   "sourceRizzdeck": "rizzdeck/rizzdeck.json",
-  "inputHash": "bc80458ea1856876167ea2f4ab8da67206501f2a456ffab62958ea3002459375",
+  "inputHash": "95ea7e5e3e2bdf5a9c8b8887280cec904806de1bdd71a3a22722519574d57bc3",
   "readOnly": true,
   "skills": [
     {
       "id": "use-cmon-logging",
       "title": "Use cmon-logging",
       "description": "Applies logging in a project of Simon's through cmon-logging (TypeScript, Python, bash): what to log and where, levels, errors, event names and correlation keys, safety, stdout versus logs, the archives, and the tests that read them. Use when adding or reviewing logging, error handling or a CLI's output in Simon's projects. Not for changing the library itself.",
-      "license": "FSL-1.1-ALv2",
+      "license": "Apache-2.0",
       "always": false,
       "priority": "normal",
       "triggers": [
@@ -32,7 +32,7 @@
       "id": "establish-a-good-logging-concept",
       "title": "Establish a good logging concept",
       "description": "The knowledge of good logging that cmon-logging is built against - 21 items with their sources, and for each one cmon-logging's answer (OK, CHOICE or DEV). Use when changing cmon-logging itself: its TypeScript src/, its Python package or the bash library 03_tools/lib/cmon_logging*.sh. Not for using the library in a project.",
-      "license": "FSL-1.1-ALv2",
+      "license": "Apache-2.0",
       "always": false,
       "priority": "normal",
       "triggers": [
