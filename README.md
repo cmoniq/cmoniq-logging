@@ -1,6 +1,26 @@
-# @cmoniq/cmoniq-logging
+<!-- generated: public-kit.readme-header -->
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="./assets/lockup-dark.svg" />
+    <source media="(prefers-color-scheme: light)" srcset="./assets/lockup-light.svg" />
+    <img src="./assets/lockup-light.svg" alt="cmon-logging by Cmoniq — Structured archive logger and parser shared across Cmoniq CLIs" width="740" height="110" />
+  </picture>
+</p>
 
-Correlated, redacted, race-free local log archives shared across TypeScript, Python, and Bash.
+<p align="center"><strong>Correlated, redacted, race-free local log archives shared across TypeScript, Python, and Bash.</strong></p>
+
+<p align="center">
+  <a href="https://www.npmjs.com/package/@cmoniq/cmoniq-logging"><img src="https://img.shields.io/npm/v/%40cmoniq%2Fcmoniq-logging?style=flat-square&amp;color=0EB39C&amp;label=npm" alt="npm version" /></a>
+  &nbsp;
+  <a href="https://github.com/cmoniq/cmoniq-logging/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/cmoniq/cmoniq-logging/ci.yml?branch=main&amp;style=flat-square&amp;label=CI" alt="CI status" /></a>
+</p>
+
+<p align="center">
+  <a href="llms.txt"><strong><code>llms.txt</code> (For Agents)</strong></a>
+</p>
+<!-- /generated -->
+
+---
 
 Zero runtime dependencies in both TypeScript (Node >= 22, ESM) and Python (Python >= 3.10), plus Bash.
 
