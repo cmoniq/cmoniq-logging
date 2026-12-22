@@ -77,11 +77,12 @@ with create_logger(name="my-tool") as log:
 
 The age of an archive is one way to keep a log folder small; a program that logs often fills its
 folder long before its oldest archive is 30 days old. The family therefore caps the size of the
-archive directory of one program:
+archive directory of one program - TypeScript, Python and bash alike:
 
 - **The cap:** `maxArchiveBytes` (TypeScript), `max_archive_bytes` (Python) - the bytes the
   archives of the program may hold together. The default is 100 MiB (`104857600`); `0` disables
-  the cap.
+  the cap. The bash family has no logger that could carry the option and reads the cap from the
+  environment alone.
 - **The environment:** `CMON_MAX_ARCHIVE_BYTES` sets the cap for every program of the run. A value
   that is no count of bytes (no number, negative) falls back to the default, so a typo in the
   environment never empties a log folder. The option of the logger wins over the environment.
@@ -92,7 +93,8 @@ archive directory of one program:
   running session, and every file that is not an archive (`*.log`, `*.jsonl`) - `.gitignore`,
   `.last_cleanup` and the rest stay.
 - **When:** in the same throttled scan that deletes the archives by their age (`cleanupIntervalMs`,
-  default 24 h), so the cap is not paid for on every invocation of a high-frequency CLI.
+  default 24 h), so the cap is not paid for on every invocation of a high-frequency CLI. The bash
+  family knows no throttle: its scan runs with the initialization of the log folder.
 
 ## A level the library does not know
 
