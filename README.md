@@ -1,28 +1,18 @@
-# `cmon-logging`
+# @cmoniq/cmoniq-logging
 
-The shared logging family of the `simon-workbench` ecosystem — zero runtime dependencies in both TypeScript (Node >= 22, ESM) and Python (Python >= 3.10), plus Bash.
+Correlated, redacted, race-free local log archives shared across TypeScript, Python, and Bash.
 
-| Variation | Location | Output |
-|---|---|---|
-| TypeScript | `08_devOps_projects/cmon-logging/src/` | composable `LogEvent` pipeline (`stderr` console, race-free `_clog`/XDG archive, optional JSONL) |
-| Python | `08_devOps_projects/cmon-logging/python/` | composable `LogEvent` pipeline (`stderr` console, race-free `_clog`/XDG archive, optional JSONL) |
-| Bash | `03_tools/lib/cmon_logging.sh` | console + `_clog` archive + `cmon_trace` |
+Zero runtime dependencies in both TypeScript (Node >= 22, ESM) and Python (Python >= 3.10), plus Bash.
 
-## Architecture
+## Install
 
-Every log call flows through one immutable pipeline:
-
-```text
-logger.info(msg, fields)
-  -> Level check (skip stack capture when no sink accepts level)
-  -> LogEvent { timestamp, level, message, fields, caller, user, program, pid, traceId, correlation }
-  -> Redactor (built-in secret/token masking by default)
-  -> Sinks[] (ConsoleSink -> stderr, ClogFileSink -> text/jsonl archive + summary, custom sinks)
+```bash
+npm install @cmoniq/cmoniq-logging
 ```
 
-Sink write/close failures are isolated (reported to `onSinkError` if provided) so logging never crashes a host program.
+Requires Node.js >= 22.
 
-## Quick start
+## Usage
 
 ### TypeScript
 
@@ -30,7 +20,7 @@ Sink write/close failures are isolated (reported to `onSinkError` if provided) s
 import { createLogger } from "@cmoniq/cmoniq-logging"
 
 using log = createLogger({ name: "my-tool" })
-log.info("starting sync", { repo: "simon-workbench" })
+log.info("starting sync", { repo: "my-repo" })
 
 const sub = log.child({ component: "outbox" })
 sub.warn("retrying request", { attempt: 2 })
@@ -43,12 +33,34 @@ sub.warn("retrying request", { attempt: 2 })
 from cmon_logging import create_logger
 
 with create_logger(name="my-tool") as log:
-    log.info("starting sync", {"repo": "simon-workbench"})
+    log.info("starting sync", {"repo": "my-repo"})
 
     sub = log.child({"component": "outbox"})
     sub.warn("retrying request", {"attempt": 2})
 # On scope exit (or log.close()), the root archive is finalized and renamed to *_WARN.log (or *_ERROR.log).
 ```
+
+## API
+
+| Variation | Location | Output |
+|---|---|---|
+| TypeScript | `src/` | composable `LogEvent` pipeline (`stderr` console, race-free `_clog`/XDG file sink, optional JSONL) |
+| Python | `python/` | composable `LogEvent` pipeline (`stderr` console, race-free `_clog`/XDG file sink, optional JSONL) |
+| Bash | `cmon_logging.sh` | console + `_clog` archive + `cmon_trace` |
+
+### Architecture
+
+Every log call flows through one immutable pipeline:
+
+```text
+logger.info(msg, fields)
+  -> Level check (skip stack capture when no sink accepts level)
+  -> LogEvent { timestamp, level, message, fields, caller, user, program, pid, traceId, correlation }
+  -> Redactor (built-in secret/token masking by default)
+  -> Sinks[] (ConsoleSink -> stderr, ClogFileSink -> text/jsonl archive + summary, custom sinks)
+```
+
+Sink write/close failures are isolated (reported to `onSinkError` if provided) so logging never crashes a host program.
 
 ## Key design guarantees
 
@@ -311,3 +323,24 @@ npm test
 # Python
 PYTHONPATH=python/src python3 -m unittest discover -s python/tests -t python -v
 ```
+
+<!-- generated: public-kit.readme-footer -->
+## Documentation
+
+| Document | What's Inside |
+| :--- | :--- |
+| **[`llms.txt`](llms.txt)** | Compact machine-friendly entry point for coding agents |
+
+## License
+
+> [!NOTE]
+> Licensed under **Functional Source License 1.1 (`FSL-1.1-ALv2`)** — 100% readable source running locally on your machine, free for personal and internal work use, converting automatically to Apache-2.0 two years after each release.
+
+---
+
+<p align="center">
+  <img src="./assets/cmoniq-wordmark.svg" alt="Cmoniq" height="24" />
+  <br />
+  <sub>Part of the <strong>Cmoniq</strong> modular AI-engineering toolset &middot; <code>@cmoniq/cmoniq-logging</code></sub>
+</p>
+<!-- /generated -->
