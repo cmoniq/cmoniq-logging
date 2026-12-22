@@ -2,6 +2,25 @@
 
 All notable changes to `@cmoniq/cmoniq-logging` are documented in this file.
 
+## 0.6.0 - 2026-12-22
+
+### Added
+
+- Cap archive file counts in the Bash logging library (`cmon_logging.sh`) using the same environment-configured retention limits as the TypeScript and Python implementations.
+- Add project brand artwork (`icon.svg`, light/dark lockups, and social preview card) and updated `README.md` header with npm and CI badges.
+
+### Changed
+
+- Fall back to the default retention cap in the Python logging library when an environment-configured cap exceeds the largest exact integer count supported.
+
+### Fixed
+
+- Avoid echoing malformed rule text in redaction-rule error messages and ignore parentheses inside regex character classes (`[...]`) when counting capture groups across TypeScript and Python.
+
+### Documentation
+
+- Document archive count and size cap environment variables and fallback behavior for the Bash, Python, and TypeScript implementations.
+
 ## 0.5.3 - 2026-12-22
 
 ### Fixed

@@ -1,6 +1,6 @@
 {
   "name": "@cmoniq/cmoniq-logging",
-  "version": "0.5.3",
+  "version": "0.6.0",
   "description": "Structured archive logger and parser shared across Cmoniq CLIs",
   "license": "Apache-2.0",
   "author": "Simon",
