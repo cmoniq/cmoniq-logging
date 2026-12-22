@@ -26,7 +26,7 @@
     "README.md"
   ],
   "scripts": {
-    "build": "tsc && cp ../redactor/redact-rules.tsv dist/src/redact-rules.tsv",
+    "build": "tsc && if [ -f ../redactor/redact-rules.tsv ]; then cp ../redactor/redact-rules.tsv dist/src/redact-rules.tsv; else cp redact-rules.tsv dist/src/redact-rules.tsv; fi",
     "typecheck": "tsc --noEmit",
     "test": "npm run build && if [ -f ../lib/run_tests.mjs ]; then node ../lib/run_tests.mjs dist/test/*.test.js; else node --test --test-concurrency=4 dist/test/*.test.js; fi",
     "clean": "rm -rf dist",

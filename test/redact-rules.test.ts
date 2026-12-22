@@ -1,7 +1,7 @@
 import test from "node:test"
 import assert from "node:assert/strict"
 import { spawnSync } from "node:child_process"
-import { cpSync, mkdtempSync, readFileSync, rmSync } from "node:fs"
+import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
 import { pathToFileURL } from "node:url"
@@ -55,5 +55,21 @@ test("TST-CLG-020: built dist/src bundles redact-rules.tsv and redacts without a
     assert.equal(mod.redactText("Bearer " + "x".repeat(16)), "Bearer [REDACTED]")
   } finally {
     rmSync(isolated, { recursive: true, force: true })
+  }
+})
+
+// NOTE: one-source-per-fact broken because standalone public mirror cmoniq/cmoniq-logging
+// cannot read ../redactor/redact-rules.tsv during CI builds and redactor depends on
+// cmon-logging; this test enforces byte-for-byte parity in the monorepo.
+test("TST-CLG-020: standalone redact-rules.tsv copy stays byte-identical to redactor source", () => {
+  const monorepoRules = join(PACKAGE_ROOT, "..", "redactor", "redact-rules.tsv")
+  const standaloneRules = join(PACKAGE_ROOT, "redact-rules.tsv")
+  assert.equal(existsSync(standaloneRules), true, "cmon-logging/redact-rules.tsv must exist for standalone builds")
+  if (existsSync(monorepoRules)) {
+    assert.equal(
+      readFileSync(standaloneRules, "utf8"),
+      readFileSync(monorepoRules, "utf8"),
+      "cmon-logging/redact-rules.tsv drifted from ../redactor/redact-rules.tsv — copy ../redactor/redact-rules.tsv",
+    )
   }
 })

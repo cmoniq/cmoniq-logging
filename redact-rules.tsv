@@ -1,0 +1,20 @@
+# Shared sensitive-data redaction rules for redactor (SRQ-RDC-001, SRQ-RDC-002).
+# TypeScript, Python and bash read this one file, so all supported languages redact identically.
+#
+# One rule per line, five columns split by a tab: name, flags, before, secret, after.
+# A match of before+secret+after is written as before + [REDACTED] + after.
+# flags: i = letter case is ignored, - = it is not. An empty column is an empty pattern.
+#
+# Patterns use only what JavaScript, Python and GNU sed -E read alike: groups ( ) without ?,
+# alternation, bracket lists, {n,}, \b, and \t \r \n inside bracket lists.
+bearer-basic	i	\b(Bearer|Basic)[ \t]+	[A-Za-z0-9._~+/=-]{8,}	
+authorization-header	i	\bAuthorization[ \t]*:[ \t]*(Bearer|Basic|Token)[ \t]+	[^ \t\r\n,;]+	
+keyword-value	i	\b(password|passwd|secret|api[_-]?key)[ \t]*[=:][ \t]*['"]?	[^ \t\r\n,;'"`]+	
+token-assignment	i	\btoken[ \t]*=[ \t]*['"]?	[^ \t\r\n,;'"`]+	
+token-colon	i	\btoken[ \t]*:[ \t]*	[A-Za-z0-9._~+/=-]{20,}	
+url-password	i	\bhttps?://[^/ \t\r\n:@]+:	[^@ \t\r\n/]+	@
+known-key	-		\b(gh[pousr]_[A-Za-z0-9_]{20,}|glpat-[A-Za-z0-9_-]{16,}|sk-[A-Za-z0-9_-]{20,}|AKIA[0-9A-Z]{16})\b	
+json-web-token	-		\beyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\b	
+email-address	i		\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b	
+iban	-		\b[A-Z]{2}[0-9]{2}[A-Z0-9]{11,30}\b	
+phone-international	-		\+[1-9][0-9 .-]{7,16}[0-9]\b	
