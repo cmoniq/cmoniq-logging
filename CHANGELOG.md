@@ -2,6 +2,12 @@
 
 All notable changes to `@cmoniq/cmoniq-logging` are documented in this file.
 
+## 0.5.3 - 2026-12-22
+
+### Fixed
+
+- Skip bash integration tests that depend on monorepo-only shell scripts when running tests in standalone package checkouts.
+
 ## 0.5.2 - 2026-12-22
 
 ### Changed
