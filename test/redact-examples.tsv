@@ -10,6 +10,8 @@ PASSWORD: hunter2, then	PASSWORD: [REDACTED], then
 secret=abc;rest	secret=[REDACTED];rest
 api_key = 'abc123'	api_key = '[REDACTED]'
 Api-Key: k1	Api-Key: [REDACTED]
+api key = supersecret99	api key = [REDACTED]
+API Key: keyval42	API Key: [REDACTED]
 passwordHash computed	passwordHash computed
 Authorization: Bearer abcdefgh12345678	Authorization: Bearer [REDACTED]
 authorization: token xyz	authorization: token [REDACTED]

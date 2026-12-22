@@ -9,7 +9,7 @@
 # alternation, bracket lists, {n,}, \b, and \t \r \n inside bracket lists.
 bearer-basic	i	\b(Bearer|Basic)[ \t]+	[A-Za-z0-9._~+/=-]{8,}	
 authorization-header	i	\bAuthorization[ \t]*:[ \t]*(Bearer|Basic|Token)[ \t]+	[^ \t\r\n,;]+	
-keyword-value	i	\b(password|passwd|secret|api[_-]?key)[ \t]*[=:][ \t]*['"]?	[^ \t\r\n,;'"`]+	
+keyword-value	i	\b(password|passwd|secret|api[ _-]?key)[ \t]*[=:][ \t]*['"]?	[^ \t\r\n,;'"`]+	
 token-assignment	i	\btoken[ \t]*=[ \t]*['"]?	[^ \t\r\n,;'"`]+	
 token-colon	i	\btoken[ \t]*:[ \t]*	[A-Za-z0-9._~+/=-]{20,}	
 url-password	i	\bhttps?://[^/ \t\r\n:@]+:	[^@ \t\r\n/]+	@
