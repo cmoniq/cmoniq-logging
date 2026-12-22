@@ -25,8 +25,10 @@ const ERROR_ARCHIVE = /_(ERROR|ERR)\.(log|jsonl)$/
 
 /** The environment variable that caps the size of the archive directory of one program. */
 const MAX_ARCHIVE_BYTES_ENV = "CMON_MAX_ARCHIVE_BYTES"
-/** A cap is a plain count of bytes: anything else in the environment is a typo, not a cap. */
-const MAX_ARCHIVE_BYTES_PATTERN = /^[0-9]+$/
+/** The environment variable that caps the count of archive files in one program's log directory. */
+const MAX_ARCHIVE_FILES_ENV = "CMON_MAX_ARCHIVE_FILES"
+/** A cap is a plain non-negative integer: anything else in the environment is a typo, not a cap. */
+const MAX_ARCHIVE_CAP_PATTERN = /^[0-9]+$/
 
 /** The tier of the archives the cap evicts first: the plain ones. */
 const TIER_PLAIN = 0
@@ -55,6 +57,8 @@ export const DEFAULT_CLEANUP_INTERVAL_MS = 24 * 60 * 60 * 1000
 export const DEFAULT_MAX_SUMMARY_BYTES = 10 * 1024 * 1024
 /** The cap of the archive directory of one program: 100 MiB of archives, 0 disables the cap. */
 export const DEFAULT_MAX_ARCHIVE_BYTES = 100 * 1024 * 1024
+/** The cap of archive files in one program's log directory: 2000 files, 0 disables the cap. */
+export const DEFAULT_MAX_ARCHIVE_FILES = 2000
 
 export function escalateSeverity(current: RunSeverity, next: RunSeverity): RunSeverity {
   if (current === "ERROR" || next === "ERROR") return "ERROR"
@@ -164,9 +168,21 @@ function recordCleanupTime(logDir: string, nowMs: number): void {
 export function resolveMaxArchiveBytes(env: NodeJS.ProcessEnv, explicit?: number): number {
   if (explicit !== undefined) return explicit
   const raw = env[MAX_ARCHIVE_BYTES_ENV]?.trim()
-  if (!raw || !MAX_ARCHIVE_BYTES_PATTERN.test(raw)) return DEFAULT_MAX_ARCHIVE_BYTES
+  if (!raw || !MAX_ARCHIVE_CAP_PATTERN.test(raw)) return DEFAULT_MAX_ARCHIVE_BYTES
   const parsed = Number(raw)
   return Number.isSafeInteger(parsed) ? parsed : DEFAULT_MAX_ARCHIVE_BYTES
+}
+
+/**
+ * Resolves the file-count cap of one program's archive directory: explicit option wins, then
+ * `CMON_MAX_ARCHIVE_FILES`, then the default. Non-integer values fall back to the default.
+ */
+export function resolveMaxArchiveFiles(env: NodeJS.ProcessEnv, explicit?: number): number {
+  if (explicit !== undefined) return explicit
+  const raw = env[MAX_ARCHIVE_FILES_ENV]?.trim()
+  if (!raw || !MAX_ARCHIVE_CAP_PATTERN.test(raw)) return DEFAULT_MAX_ARCHIVE_FILES
+  const parsed = Number(raw)
+  return Number.isSafeInteger(parsed) ? parsed : DEFAULT_MAX_ARCHIVE_FILES
 }
 
 /** An archive of a run that the cap may evict to keep the directory below its size. */
@@ -190,13 +206,18 @@ function isEvictableArchive(name: string): boolean {
 }
 
 /**
- * Evicts the archives of the oldest runs until the directory holds no more than `maxBytes`.
+ * Evicts the archives of the oldest runs until the directory satisfies both `maxBytes` and `maxFiles`.
  *
  * The plain archives go first, then the `_WARN` ones, then the `_ERROR` ones; inside a tier the
  * oldest file goes first. The summary is never evicted (it rotates by its size), and the archive
  * of the running session is spared: it is written to right now.
  */
-function evictToArchiveCap(logDir: string, maxBytes: number, excludeName?: string): void {
+function evictToArchiveCap(
+  logDir: string,
+  maxBytes: number,
+  excludeName?: string,
+  maxFiles = DEFAULT_MAX_ARCHIVE_FILES,
+): void {
   let entries: string[]
   try {
     entries = readdirSync(logDir)
@@ -205,6 +226,7 @@ function evictToArchiveCap(logDir: string, maxBytes: number, excludeName?: strin
   }
   const candidates: ArchiveCandidate[] = []
   let total = 0
+  let fileCount = 0
   for (const name of entries) {
     if (!isEvictableArchive(name)) continue
     const target = join(logDir, name)
@@ -219,22 +241,25 @@ function evictToArchiveCap(logDir: string, maxBytes: number, excludeName?: strin
       throw err
     }
     total += size
+    fileCount += 1
     if (name === excludeName) continue
     candidates.push({ name, size, mtimeMs })
   }
-  if (total <= maxBytes) return
+  const overCap = (): boolean => (maxBytes > 0 && total > maxBytes) || (maxFiles > 0 && fileCount > maxFiles)
+  if (!overCap()) return
   for (const tier of EVICTION_TIERS) {
     const inTier = candidates.filter((candidate) => evictionTier(candidate.name) === tier)
     // The name is compared by code point, so the order does not depend on the locale of the machine.
     inTier.sort((a, b) => a.mtimeMs - b.mtimeMs || (a.name < b.name ? -1 : a.name > b.name ? 1 : 0))
     for (const candidate of inTier) {
-      if (total <= maxBytes) return
+      if (!overCap()) return
       try {
         unlinkSync(join(logDir, candidate.name))
       } catch (err) {
         if ((err as NodeJS.ErrnoException)?.code !== "ENOENT") throw err
       }
       total -= candidate.size
+      fileCount -= 1
     }
   }
 }
@@ -244,9 +269,9 @@ function evictToArchiveCap(logDir: string, maxBytes: number, excludeName?: strin
  * older than `keepFailedDays`, throttled to at most once per
  * `cleanupIntervalMs` so high-frequency CLIs don't scan directories on every start.
  *
- * The same scan keeps the directory below `maxArchiveBytes` (0 disables the cap): it evicts the
- * oldest archives until the directory fits, the plain ones first. `excludeName` names the
- * archive of the running session, which is never evicted.
+ * The same scan keeps the directory below `maxArchiveBytes` and `maxArchiveFiles` (0 disables
+ * either cap): it evicts the oldest archives until the directory fits, the plain ones first.
+ * `excludeName` names the archive of the running session, which is never evicted.
  */
 export function cleanupOldArchives(
   logDir: string,
@@ -256,8 +281,9 @@ export function cleanupOldArchives(
   keepFailedDays = DEFAULT_KEEP_FAILED_DAYS,
   maxArchiveBytes = DEFAULT_MAX_ARCHIVE_BYTES,
   excludeName?: string,
+  maxArchiveFiles = DEFAULT_MAX_ARCHIVE_FILES,
 ): void {
-  if ((keepDays <= 0 && maxArchiveBytes <= 0) || !existsSync(logDir)) return
+  if ((keepDays <= 0 && maxArchiveBytes <= 0 && maxArchiveFiles <= 0) || !existsSync(logDir)) return
   const nowMs = now.getTime()
   if (!shouldRunCleanup(logDir, nowMs, cleanupIntervalMs)) return
 
@@ -287,8 +313,8 @@ export function cleanupOldArchives(
       }
     }
   }
-  if (maxArchiveBytes > 0) {
-    evictToArchiveCap(logDir, maxArchiveBytes, excludeName)
+  if (maxArchiveBytes > 0 || maxArchiveFiles > 0) {
+    evictToArchiveCap(logDir, maxArchiveBytes, excludeName, maxArchiveFiles)
   }
   recordCleanupTime(logDir, nowMs)
 }

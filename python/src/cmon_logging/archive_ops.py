@@ -30,8 +30,10 @@ _ERROR_ARCHIVE = re.compile(r"_(ERROR|ERR)\.(log|jsonl)$")
 
 # The environment variable that caps the size of the archive directory of one program.
 _MAX_ARCHIVE_BYTES_ENV = "CMON_MAX_ARCHIVE_BYTES"
-# A cap is a plain count of bytes: anything else in the environment is a typo, not a cap.
-_MAX_ARCHIVE_BYTES_PATTERN = re.compile(r"^[0-9]+$")
+# The environment variable that caps the number of archive files in one program's log directory.
+_MAX_ARCHIVE_FILES_ENV = "CMON_MAX_ARCHIVE_FILES"
+# A cap is a plain non-negative integer: anything else in the environment is a typo, not a cap.
+_MAX_ARCHIVE_CAP_PATTERN = re.compile(r"^[0-9]+$")
 
 # The tier of the archives the cap evicts first: the plain ones.
 _TIER_PLAIN = 0
@@ -52,6 +54,8 @@ DEFAULT_CLEANUP_INTERVAL_MS = 24 * 60 * 60 * 1000
 DEFAULT_MAX_SUMMARY_BYTES = 10 * 1024 * 1024
 #: The cap of the archive directory of one program: 100 MiB of archives, 0 disables the cap.
 DEFAULT_MAX_ARCHIVE_BYTES = 100 * 1024 * 1024
+#: The cap on archive files in one program's log directory: 2000 files, 0 disables the cap.
+DEFAULT_MAX_ARCHIVE_FILES = 2000
 
 
 def escalate_severity(current: RunSeverity, nxt: RunSeverity) -> RunSeverity:
@@ -167,8 +171,23 @@ def resolve_max_archive_bytes(
     if explicit is not None:
         return explicit
     raw = (env.get(_MAX_ARCHIVE_BYTES_ENV) or "").strip()
-    if not raw or not _MAX_ARCHIVE_BYTES_PATTERN.match(raw):
+    if not raw or not _MAX_ARCHIVE_CAP_PATTERN.match(raw):
         return DEFAULT_MAX_ARCHIVE_BYTES
+    return int(raw)
+
+
+def resolve_max_archive_files(
+    env: Mapping[str, str], explicit: int | None = None
+) -> int:
+    """Resolve the file-count cap of one program's archive directory.
+
+    The explicit option wins, then `CMON_MAX_ARCHIVE_FILES`, then the default.
+    """
+    if explicit is not None:
+        return explicit
+    raw = (env.get(_MAX_ARCHIVE_FILES_ENV) or "").strip()
+    if not raw or not _MAX_ARCHIVE_CAP_PATTERN.match(raw):
+        return DEFAULT_MAX_ARCHIVE_FILES
     return int(raw)
 
 
@@ -188,8 +207,13 @@ def _is_evictable_archive(name: str) -> bool:
     return name.endswith(".log") or name.endswith(".jsonl")
 
 
-def _evict_to_archive_cap(log_dir: str, max_bytes: int, exclude_name: str | None = None) -> None:
-    """Evict the archives of the oldest runs until the directory holds no more than `max_bytes`.
+def _evict_to_archive_cap(
+    log_dir: str,
+    max_bytes: int,
+    exclude_name: str | None = None,
+    max_files: int = DEFAULT_MAX_ARCHIVE_FILES,
+) -> None:
+    """Evict the archives of the oldest runs until the directory satisfies `max_bytes` and `max_files`.
 
     The plain archives go first, then the `_WARN` ones, then the `_ERROR` ones; inside a tier the
     oldest file goes first. The summary is never evicted (it rotates by its size), and the archive
@@ -201,6 +225,7 @@ def _evict_to_archive_cap(log_dir: str, max_bytes: int, exclude_name: str | None
         return
     candidates: list[tuple[str, int, float]] = []
     total = 0
+    file_count = 0
     for name in entries:
         if not _is_evictable_archive(name):
             continue
@@ -210,22 +235,28 @@ def _evict_to_archive_cap(log_dir: str, max_bytes: int, exclude_name: str | None
         except FileNotFoundError:
             continue
         total += stat.st_size
+        file_count += 1
         if name == exclude_name:
             continue
         candidates.append((name, stat.st_size, stat.st_mtime))
-    if total <= max_bytes:
+
+    def over_cap() -> bool:
+        return (max_bytes > 0 and total > max_bytes) or (max_files > 0 and file_count > max_files)
+
+    if not over_cap():
         return
     for tier in _EVICTION_TIERS:
         in_tier = [c for c in candidates if _eviction_tier(c[0]) == tier]
         in_tier.sort(key=lambda c: (c[2], c[0]))
         for name, size, _mtime in in_tier:
-            if total <= max_bytes:
+            if not over_cap():
                 return
             try:
                 os.unlink(os.path.join(log_dir, name))
             except FileNotFoundError:
                 pass
             total -= size
+            file_count -= 1
 
 
 def cleanup_old_archives(
@@ -236,15 +267,16 @@ def cleanup_old_archives(
     keep_failed_days: int = DEFAULT_KEEP_FAILED_DAYS,
     max_archive_bytes: int = DEFAULT_MAX_ARCHIVE_BYTES,
     exclude_name: str | None = None,
+    max_archive_files: int = DEFAULT_MAX_ARCHIVE_FILES,
 ) -> None:
     """Delete plain archives older than `keep_days` and the archives of runs that warned or failed
     older than `keep_failed_days`, throttled by `cleanup_interval_ms`.
 
-    The same scan keeps the directory below `max_archive_bytes` (0 disables the cap): it evicts
-    the oldest archives until the directory fits, the plain ones first. `exclude_name` names the
-    archive of the running session, which is never evicted.
+    The same scan keeps the directory below `max_archive_bytes` and `max_archive_files` (0 disables
+    either cap): it evicts the oldest archives until the directory fits, the plain ones first.
+    `exclude_name` names the archive of the running session, which is never evicted.
     """
-    if (keep_days <= 0 and max_archive_bytes <= 0) or not os.path.exists(log_dir):
+    if (keep_days <= 0 and max_archive_bytes <= 0 and max_archive_files <= 0) or not os.path.exists(log_dir):
         return
     now_ms = int(now.timestamp() * 1000)
     if not _should_run_cleanup(log_dir, now_ms, cleanup_interval_ms):
@@ -270,8 +302,8 @@ def cleanup_old_archives(
                     os.unlink(target)
             except FileNotFoundError:
                 continue
-    if max_archive_bytes > 0:
-        _evict_to_archive_cap(log_dir, max_archive_bytes, exclude_name)
+    if max_archive_bytes > 0 or max_archive_files > 0:
+        _evict_to_archive_cap(log_dir, max_archive_bytes, exclude_name, max_archive_files)
     _record_cleanup_time(log_dir, now_ms)
 
 

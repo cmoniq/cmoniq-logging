@@ -15,6 +15,7 @@ from .archive_ops import (
     DEFAULT_KEEP_DAYS,
     DEFAULT_KEEP_FAILED_DAYS,
     DEFAULT_MAX_ARCHIVE_BYTES,
+    DEFAULT_MAX_ARCHIVE_FILES,
     DEFAULT_MAX_SUMMARY_BYTES,
     append_line,
     cleanup_old_archives,
@@ -164,6 +165,7 @@ class ClogFileSink:
         cleanup_interval_ms: int,
         max_summary_bytes: int,
         max_archive_bytes: int = DEFAULT_MAX_ARCHIVE_BYTES,
+        max_archive_files: int = DEFAULT_MAX_ARCHIVE_FILES,
         track_problems_in_git: bool,
         session_key: str | None = None,
         log_dir: str | None = None,
@@ -218,6 +220,7 @@ class ClogFileSink:
                 DEFAULT_KEEP_FAILED_DAYS,
                 max_archive_bytes,
                 session_archive_name,
+                max_archive_files,
             )
             if session_archive_name:
                 self._archive_path = os.path.join(self._log_dir, session_archive_name)
@@ -326,6 +329,7 @@ def create_clog_file_sink(
     cleanup_interval_ms: int = DEFAULT_CLEANUP_INTERVAL_MS,
     max_summary_bytes: int = DEFAULT_MAX_SUMMARY_BYTES,
     max_archive_bytes: int = DEFAULT_MAX_ARCHIVE_BYTES,
+    max_archive_files: int = DEFAULT_MAX_ARCHIVE_FILES,
     track_problems_in_git: bool = False,
     session_key: str | None = None,
     log_dir: str | None = None,
@@ -344,6 +348,7 @@ def create_clog_file_sink(
         cleanup_interval_ms=cleanup_interval_ms,
         max_summary_bytes=max_summary_bytes,
         max_archive_bytes=max_archive_bytes,
+        max_archive_files=max_archive_files,
         track_problems_in_git=track_problems_in_git,
         session_key=session_key,
         log_dir=log_dir,
@@ -358,6 +363,7 @@ __all__ = [
     "DEFAULT_KEEP_DAYS",
     "DEFAULT_KEEP_FAILED_DAYS",
     "DEFAULT_MAX_ARCHIVE_BYTES",
+    "DEFAULT_MAX_ARCHIVE_FILES",
     "DEFAULT_MAX_SUMMARY_BYTES",
     "DEFAULT_SUMMARY_LEVELS",
     "ResolvedLogDir",

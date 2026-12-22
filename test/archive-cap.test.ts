@@ -6,7 +6,9 @@ import {
   cleanupOldArchives,
   createLogger,
   DEFAULT_MAX_ARCHIVE_BYTES,
+  DEFAULT_MAX_ARCHIVE_FILES,
   resolveMaxArchiveBytes,
+  resolveMaxArchiveFiles,
 } from "../src/index.js"
 import { AT, makeDir, testEnv } from "./helpers.js"
 
@@ -159,4 +161,30 @@ test("TST-CLG-021: the cap and the age retention work together", (t) => {
   assert.ok(!existsSync(join(dir, "20260101_000000_000_old_ERROR.log")), "the old ERROR archive goes by its age")
   assert.ok(!existsSync(join(dir, "20260101_000000_000_recent.log")), "the big plain archive goes by the cap")
   assert.ok(existsSync(join(dir, "20260101_000000_000_recent_WARN.log")), "the WARN archive stays")
+})
+
+test("file-count cap evicts excess tiny archives plain -> WARN -> ERROR and spares summary/active session", (t) => {
+  const dir = makeDir(t)
+  writeArchive(dir, "demo_csummary.log", 200, 1)
+  writeArchive(dir, "session_host__live.log", 200, 1)
+  writeArchive(dir, "20260101_000000_000_plain_1.log", 200, 4)
+  writeArchive(dir, "20260102_000000_000_plain_2.log", 200, 3)
+  writeArchive(dir, "20260103_000000_000_warn_WARN.log", 200, 2)
+  writeArchive(dir, "20260104_000000_000_fail_ERROR.log", 200, 1)
+
+  // Total logical bytes (1200) is far below byte cap (100000), so only maxArchiveFiles=3 triggers eviction.
+  cleanupOldArchives(dir, AT, 30, 0, 150, 100000, "session_host__live.log", 3)
+
+  assert.ok(existsSync(join(dir, "demo_csummary.log")), "summary is never counted or evicted")
+  assert.ok(existsSync(join(dir, "session_host__live.log")), "running session archive survives")
+  assert.ok(!existsSync(join(dir, "20260101_000000_000_plain_1.log")), "oldest plain archive goes first")
+  assert.ok(!existsSync(join(dir, "20260102_000000_000_plain_2.log")), "second plain archive goes next")
+  assert.ok(existsSync(join(dir, "20260103_000000_000_warn_WARN.log")), "WARN archive survives within cap")
+  assert.ok(existsSync(join(dir, "20260104_000000_000_fail_ERROR.log")), "ERROR archive survives within cap")
+
+  assert.equal(resolveMaxArchiveFiles({}), DEFAULT_MAX_ARCHIVE_FILES)
+  assert.equal(resolveMaxArchiveFiles({ CMON_MAX_ARCHIVE_FILES: "500" }), 500)
+  assert.equal(resolveMaxArchiveFiles({ CMON_MAX_ARCHIVE_FILES: "0" }), 0)
+  assert.equal(resolveMaxArchiveFiles({ CMON_MAX_ARCHIVE_FILES: "bad" }), DEFAULT_MAX_ARCHIVE_FILES)
+  assert.equal(resolveMaxArchiveFiles({ CMON_MAX_ARCHIVE_FILES: "500" }, 250), 250)
 })

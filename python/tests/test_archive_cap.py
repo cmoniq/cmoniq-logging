@@ -11,7 +11,9 @@ from cmon_logging import (
     cleanup_old_archives,
     create_logger,
     DEFAULT_MAX_ARCHIVE_BYTES,
+    DEFAULT_MAX_ARCHIVE_FILES,
     resolve_max_archive_bytes,
+    resolve_max_archive_files,
 )
 
 from .helpers import AT, make_dir, test_env
@@ -200,6 +202,29 @@ class ArchiveCapTest(unittest.TestCase):
         self.assertTrue(
             Path(directory, "20260101_000000_000_recent_WARN.log").exists(), "the WARN archive stays"
         )
+
+    def test_file_count_cap_evicts_excess_tiny_archives_by_tier(self) -> None:
+        directory = Path(make_dir(self))
+        write_archive(directory, "demo_csummary.log", 200, 1)
+        write_archive(directory, "session_host__live.log", 200, 1)
+        write_archive(directory, "20260101_000000_000_plain_1.log", 200, 4)
+        write_archive(directory, "20260102_000000_000_plain_2.log", 200, 3)
+        write_archive(directory, "20260103_000000_000_warn_WARN.log", 200, 2)
+        write_archive(directory, "20260104_000000_000_fail_ERROR.log", 200, 1)
+
+        cleanup_old_archives(str(directory), AT, 30, 0, 150, 100000, "session_host__live.log", 3)
+
+        self.assertTrue(Path(directory, "demo_csummary.log").exists())
+        self.assertTrue(Path(directory, "session_host__live.log").exists())
+        self.assertFalse(Path(directory, "20260101_000000_000_plain_1.log").exists())
+        self.assertFalse(Path(directory, "20260102_000000_000_plain_2.log").exists())
+        self.assertTrue(Path(directory, "20260103_000000_000_warn_WARN.log").exists())
+        self.assertTrue(Path(directory, "20260104_000000_000_fail_ERROR.log").exists())
+        self.assertEqual(resolve_max_archive_files({}), DEFAULT_MAX_ARCHIVE_FILES)
+        self.assertEqual(resolve_max_archive_files({"CMON_MAX_ARCHIVE_FILES": "500"}), 500)
+        self.assertEqual(resolve_max_archive_files({"CMON_MAX_ARCHIVE_FILES": "0"}), 0)
+        self.assertEqual(resolve_max_archive_files({"CMON_MAX_ARCHIVE_FILES": "bad"}), DEFAULT_MAX_ARCHIVE_FILES)
+        self.assertEqual(resolve_max_archive_files({"CMON_MAX_ARCHIVE_FILES": "500"}, 250), 250)
 
 
 if __name__ == "__main__":

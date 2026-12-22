@@ -7,6 +7,7 @@ import {
   DEFAULT_KEEP_DAYS,
   DEFAULT_KEEP_FAILED_DAYS,
   DEFAULT_MAX_ARCHIVE_BYTES,
+  DEFAULT_MAX_ARCHIVE_FILES,
   DEFAULT_MAX_SUMMARY_BYTES,
   escalateSeverity,
   LOG_DIR_MODE,
@@ -14,6 +15,7 @@ import {
   maybeRotateSummary,
   reserveArchivePath,
   resolveMaxArchiveBytes,
+  resolveMaxArchiveFiles,
   scanArchiveSeverity,
 } from "./archive-ops.js"
 import { findTestFile } from "./detect-test-run.js"
@@ -124,6 +126,8 @@ export interface ClogFileSinkConfig {
   readonly maxSummaryBytes: number
   /** The cap of the size of the archive directory of the program (0 disables the cap). */
   readonly maxArchiveBytes: number
+  /** The cap of the number of archive files in the log directory (0 disables the cap). */
+  readonly maxArchiveFiles?: number
   readonly trackProblemsInGit: boolean
 }
 
@@ -193,6 +197,7 @@ export function createClogFileSink(config: ClogFileSinkConfig): ClogFileSink {
       DEFAULT_KEEP_FAILED_DAYS,
       config.maxArchiveBytes,
       sessionArchiveName,
+      config.maxArchiveFiles ?? DEFAULT_MAX_ARCHIVE_FILES,
     )
     if (sessionArchiveName) {
       archivePath = join(logDir, sessionArchiveName)
@@ -277,6 +282,8 @@ export {
   DEFAULT_KEEP_DAYS,
   DEFAULT_KEEP_FAILED_DAYS,
   DEFAULT_MAX_ARCHIVE_BYTES,
+  DEFAULT_MAX_ARCHIVE_FILES,
   DEFAULT_MAX_SUMMARY_BYTES,
   resolveMaxArchiveBytes,
+  resolveMaxArchiveFiles,
 }

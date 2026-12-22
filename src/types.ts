@@ -148,6 +148,11 @@ export interface LoggerOptions {
    */
   maxArchiveBytes?: number
   /**
+   * Cap on the number of archive files retained per program (default: 2000; 0 disables the cap).
+   * Overrides `CMON_MAX_ARCHIVE_FILES`. Evicts plain -> `_WARN` -> `_ERROR`, oldest first.
+   */
+  maxArchiveFiles?: number
+  /**
    * When creating `<dir>/_clog/.gitignore`, ignore all logs by default (`false`).
    * Set `true` only to opt into the legacy bash convention tracking `*_WARN.log` and `*_ERROR.log`.
    */

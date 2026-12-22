@@ -10,6 +10,7 @@ from .archive import (
     DEFAULT_KEEP_DAYS,
     DEFAULT_KEEP_FAILED_DAYS,
     DEFAULT_MAX_ARCHIVE_BYTES,
+    DEFAULT_MAX_ARCHIVE_FILES,
     DEFAULT_MAX_SUMMARY_BYTES,
     DEFAULT_SUMMARY_LEVELS,
     ClogFileSink,
@@ -21,7 +22,7 @@ from .archive import (
     sanitize_program_name,
     sanitize_session_filename,
 )
-from .archive_ops import resolve_max_archive_bytes
+from .archive_ops import resolve_max_archive_bytes, resolve_max_archive_files
 from .detect_test_run import find_test_file, is_test_file_name
 from .correlation import (
     CONTEXT_KEYS,
@@ -150,6 +151,7 @@ __all__ = [
     "DEFAULT_KEEP_DAYS",
     "DEFAULT_KEEP_FAILED_DAYS",
     "DEFAULT_MAX_ARCHIVE_BYTES",
+    "DEFAULT_MAX_ARCHIVE_FILES",
     "DEFAULT_MAX_SUMMARY_BYTES",
     "DEFAULT_SUMMARY_LEVELS",
     "EVENT_NAME_PATTERN",
@@ -220,6 +222,7 @@ __all__ = [
     "reset_default_logger",
     "resolve_log_dir",
     "resolve_max_archive_bytes",
+    "resolve_max_archive_files",
     "find_test_file",
     "is_test_file_name",
     "sanitize_correlation_value",
