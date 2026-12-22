@@ -2,6 +2,17 @@
 
 All notable changes to `@cmoniq/cmoniq-logging` are documented in this file.
 
+## 0.5.0 - 2026-12-22
+
+### Added
+
+- Enforce an archive file-count cap (`maxArchiveFiles` / `CMON_MAX_ARCHIVE_FILES`) alongside the byte cap in both the TypeScript and Python archive sinks, evicting oldest plain archives first while preserving the active session archive.
+- Ship the Cmoniq Tier 3 public library kit (`llms.txt` and `assets/cmoniq-wordmark.svg`) and bundle a standalone `redact-rules.tsv` fallback for independent builds.
+
+### Documentation
+
+- Document archive file-count capping (`maxArchiveFiles` and `CMON_MAX_ARCHIVE_FILES`) and align the README structure with the Tier 3 library kit.
+
 ## 0.4.0 - 2026-12-22
 
 ### Added
