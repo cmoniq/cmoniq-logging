@@ -2,6 +2,16 @@
 
 All notable changes to `@cmoniq/cmoniq-logging` are documented in this file.
 
+## 0.4.0 - 2026-12-22
+
+### Added
+
+- Cap the total size of a program's archive directory via `maxArchiveBytes` / `CMON_MAX_ARCHIVE_BYTES` (default 100 MiB, `0` disables) in the TypeScript and Python archive sinks, evicting oldest plain archives first, then `_WARN`, then `_ERROR`, while preserving the active session archive.
+
+### Documentation
+
+- Document archive directory size capping (`maxArchiveBytes` and `CMON_MAX_ARCHIVE_BYTES`) in the README and reference docs.
+
 ## 0.3.1 - 2026-12-20
 
 ### Fixed
