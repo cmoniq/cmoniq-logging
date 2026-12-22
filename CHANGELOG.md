@@ -2,6 +2,13 @@
 
 All notable changes to `@cmoniq/cmoniq-logging` are documented in this file.
 
+## 0.5.2 - 2026-12-22
+
+### Changed
+
+- Relicense `@cmoniq/cmoniq-logging` from FSL-1.1-ALv2 to Apache-2.0 and update package `homepage` to `https://cmoniq.eu/#tools`.
+- Add thin GitHub Actions CI workflow (`.github/workflows/ci.yml`) and live npm/CI status badges in `README.md`.
+
 ## 0.5.1 - 2026-12-22
 
 ### changed
