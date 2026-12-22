@@ -80,12 +80,26 @@ interface RedactRule {
   readonly afterGroup: number
 }
 
-/** Counts the groups a pattern opens: every `(` that no backslash escapes. */
+/** Matches a plain rule identifier (no whitespace or regex syntax) safe to quote in errors. */
+const SAFE_RULE_NAME = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/
+
+/** Counts the groups a pattern opens: every unescaped `(` outside `[...]` character classes. */
 export function countGroups(pattern: string): number {
   let count = 0
+  let inClass = false
   for (let i = 0; i < pattern.length; i++) {
-    if (pattern[i] === "\\") i++
-    else if (pattern[i] === "(") count++
+    const ch = pattern[i]
+    if (ch === "\\") {
+      i++
+    } else if (inClass) {
+      if (ch === "]") inClass = false
+    } else if (ch === "[") {
+      inClass = true
+      if (pattern[i + 1] === "^") i++
+      if (pattern[i + 1] === "]") i++
+    } else if (ch === "(") {
+      count++
+    }
   }
   return count
 }
@@ -93,10 +107,20 @@ export function countGroups(pattern: string): number {
 /** Reads the shared rule file; each line becomes `(before)secret(after)` with the flags it names. */
 export function loadRedactRules(path: string = REDACT_RULES_PATH): RedactRule[] {
   const rules: RedactRule[] = []
-  for (const line of readFileSync(path, "utf8").split("\n")) {
+  const lines = readFileSync(path, "utf8").split("\n")
+  for (let index = 0; index < lines.length; index++) {
+    const lineNumber = index + 1
+    const line = lines[index].replace(/\r$/, "")
     if (line.trim() === "" || line.startsWith("#")) continue
     const columns = line.split("\t")
-    if (columns.length !== 5) throw new Error(`${path}: the rule "${columns[0]}" has ${columns.length} columns instead of 5`)
+    if (columns.length !== 5) {
+      const unit = columns.length === 1 ? "column" : "columns"
+      const subject =
+        columns.length >= 2 && SAFE_RULE_NAME.test(columns[0])
+          ? `the rule "${columns[0]}"`
+          : `line ${lineNumber}`
+      throw new Error(`${path}: ${subject} has ${columns.length} ${unit} instead of 5`)
+    }
     const [name, flags, before, secret, after] = columns
     rules.push({
       name,

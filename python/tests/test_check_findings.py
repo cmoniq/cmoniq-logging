@@ -62,6 +62,31 @@ class CheckFindingsTest(unittest.TestCase):
         self.assertIn("| [REDACTION FAILED] |", archive)
         self.assertEqual(reported, ["redactor: the redactor broke"])
 
+    def test_b4_broken_rule_file_writes_redaction_failed_without_mock(self) -> None:
+        from cmon_logging import redact as redact_mod
+
+        bad_rules = Path(make_dir(self)) / "broken-redact-rules.tsv"
+        bad_rules.write_text("broken-rule\tonly-two-cols\n", encoding="utf-8")
+        orig_path = redact_mod.REDACT_RULES_PATH
+        orig_cache = redact_mod._redact_rules
+
+        def restore() -> None:
+            redact_mod.REDACT_RULES_PATH = orig_path
+            redact_mod._redact_rules = orig_cache
+
+        self.addCleanup(restore)
+        redact_mod.REDACT_RULES_PATH = bad_rules
+        redact_mod._redact_rules = None
+
+        reported: list[str] = []
+        _, logger = self.logger(on_sink_error=lambda err, sink: reported.append(f"{sink}: {err}"))
+        logger.error(RuntimeError("password=hunter2hunter2 in the message"), {"password": "hunter2hunter2"})
+
+        archive = Path(logger.archive_path).read_text(encoding="utf-8")
+        self.assertNotIn("hunter2", archive)
+        self.assertIn("| [REDACTION FAILED] |", archive)
+        self.assertTrue(any(entry.startswith("redactor:") for entry in reported), reported)
+
     def test_b5_new_folder_and_files_are_private(self) -> None:
         log_dir, logger = self.logger()
         logger.info("one line for the archive and the summary")

@@ -30,6 +30,18 @@ class RedactRulesTest(unittest.TestCase):
         with self.assertRaises(FileNotFoundError):
             load_redact_rules(PACKAGE_ROOT / "no-such-rules.tsv")
         self.assertEqual(count_groups(r"\b(a|b)\(c\)(d)"), 2)
+        self.assertEqual(count_groups(r"[(a)](b)[]()](c)[^]()](d)"), 3)
+
+        import tempfile
+
+        leaked_pattern = "([unclosed-secret-pattern"
+        with tempfile.TemporaryDirectory() as tmp:
+            bad = Path(tmp) / "bad.tsv"
+            bad.write_text(f"spaced-rule i {leaked_pattern} [A-Z]+\n", encoding="utf-8")
+            with self.assertRaises(ValueError) as ctx:
+                load_redact_rules(bad)
+            self.assertIn("has 1 column instead of 5", str(ctx.exception))
+            self.assertNotIn(leaked_pattern, str(ctx.exception))
 
 
 if __name__ == "__main__":

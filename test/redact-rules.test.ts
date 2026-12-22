@@ -1,7 +1,7 @@
 import test from "node:test"
 import assert from "node:assert/strict"
 import { spawnSync } from "node:child_process"
-import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs"
+import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
 import { pathToFileURL } from "node:url"
@@ -37,6 +37,23 @@ test("TST-CLG-020: the rule file is the one every language reads, and a broken o
   assert.ok(loadRedactRules().length >= 8)
   assert.throws(() => loadRedactRules(join(PACKAGE_ROOT, "no-such-rules.tsv")), /ENOENT/)
   assert.equal(countGroups(String.raw`\b(a|b)\(c\)(d)`), 2)
+  assert.equal(countGroups(String.raw`[(a)](b)[]()](c)[^]()](d)`), 3)
+
+  const dir = mkdtempSync(join(tmpdir(), "cmon-logging-bad-rule-"))
+  try {
+    const bad = join(dir, "bad.tsv")
+    const leakedPattern = "([unclosed-secret-pattern"
+    writeFileSync(bad, `spaced-rule i ${leakedPattern} [A-Z]+\n`, "utf8")
+    assert.throws(
+      () => loadRedactRules(bad),
+      (err: unknown) => {
+        const msg = err instanceof Error ? err.message : String(err)
+        return /has 1 column instead of 5/.test(msg) && !msg.includes(leakedPattern)
+      },
+    )
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
 })
 
 test("TST-CLG-020: bash writes [REDACTION FAILED] when the rule file cannot be read", { skip: BASH_FAMILY_SKIP }, () => {

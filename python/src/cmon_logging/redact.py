@@ -92,28 +92,49 @@ class RedactRule:
     after_group: int  # the number of the group that holds `after`; `before` is always group 1
 
 
+_SAFE_RULE_NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$")
+
+
 def count_groups(pattern: str) -> int:
-    """Count the groups a pattern opens: every `(` that no backslash escapes."""
+    """Count the groups a pattern opens: every unescaped `(` outside `[...]` character classes."""
     count = 0
+    in_class = False
     i = 0
     while i < len(pattern):
-        if pattern[i] == "\\":
+        ch = pattern[i]
+        if ch == "\\":
             i += 1
-        elif pattern[i] == "(":
+        elif in_class:
+            if ch == "]":
+                in_class = False
+        elif ch == "[":
+            in_class = True
+            if i + 1 < len(pattern) and pattern[i + 1] == "^":
+                i += 1
+            if i + 1 < len(pattern) and pattern[i + 1] == "]":
+                i += 1
+        elif ch == "(":
             count += 1
         i += 1
     return count
 
 
-def load_redact_rules(path: Path = REDACT_RULES_PATH) -> list[RedactRule]:
+def load_redact_rules(path: Path | None = None) -> list[RedactRule]:
     """Read the shared rule file; each line becomes `(before)secret(after)` with the flags it names."""
+    target = REDACT_RULES_PATH if path is None else path
     rules: list[RedactRule] = []
-    for line in path.read_text(encoding="utf-8").split("\n"):
+    for line_number, raw_line in enumerate(target.read_text(encoding="utf-8").split("\n"), start=1):
+        line = raw_line.rstrip("\r")
         if not line.strip() or line.startswith("#"):
             continue
         columns = line.split("\t")
         if len(columns) != 5:
-            raise ValueError(f"{path}: the rule {columns[0]!r} has {len(columns)} columns instead of 5")
+            unit = "column" if len(columns) == 1 else "columns"
+            if len(columns) >= 2 and _SAFE_RULE_NAME.match(columns[0]):
+                subject = f"the rule {columns[0]!r}"
+            else:
+                subject = f"line {line_number}"
+            raise ValueError(f"{target}: {subject} has {len(columns)} {unit} instead of 5")
         name, flags, before, secret, after = columns
         rules.append(
             RedactRule(
