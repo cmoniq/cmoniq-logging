@@ -2,6 +2,16 @@
 
 All notable changes to `@cmoniq/cmoniq-logging` are documented in this file.
 
+## 0.5.1 - 2026-12-22
+
+### changed
+
+- ship verbatim FSL-1.1-ALv2 LICENSE (SRQ-HRN-116)
+
+### fixed
+
+- remove private names and owner-specific phrasing from public package sources and docs (SRQ-HRN-116)
+
 ## 0.5.0 - 2026-12-22
 
 ### Added
