@@ -4,7 +4,7 @@ import { spawnSync } from "node:child_process"
 import { existsSync, mkdirSync, readFileSync, readdirSync, utimesSync, writeFileSync } from "node:fs"
 import { basename, join } from "node:path"
 import { createLogger, withContext } from "../src/index.js"
-import { AT, findBashFamily, makeDir, testEnv } from "./helpers.js"
+import { AT, BASH_FAMILY_SKIP, findBashFamily, makeDir, testEnv } from "./helpers.js"
 
 test("TST-CLG-015: separate runs sharing cmon_session append into one session archive without renaming on WARN/ERROR", (t) => {
   const dir = makeDir(t)
@@ -103,7 +103,7 @@ test("TST-CLG-015: session archive works with withContext, JSONL, quiet runs, an
   assert.ok(existsSync(fresh.archivePath))
 })
 
-test("TST-CLG-015: repeated bash hook runs with cmon_session share one session archive", (t) => {
+test("TST-CLG-015: repeated bash hook runs with cmon_session share one session archive", { skip: BASH_FAMILY_SKIP }, (t) => {
   const scriptDir = makeDir(t)
   const script = join(scriptDir, "hook.sh")
   writeFileSync(

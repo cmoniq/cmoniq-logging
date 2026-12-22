@@ -1,10 +1,13 @@
-import test, { type TestContext } from "node:test"
+import nodeTest, { type TestContext } from "node:test"
 import assert from "node:assert/strict"
 import { spawnSync } from "node:child_process"
 import { existsSync, mkdirSync, readFileSync, readdirSync, utimesSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import { createLogger } from "../src/index.js"
-import { AT, findBashFamily, makeDir, testEnv } from "./helpers.js"
+import { AT, BASH_FAMILY_SKIP, findBashFamily, makeDir, testEnv } from "./helpers.js"
+
+const test = (name: string, fn: (t: TestContext) => void | Promise<void>) =>
+  nodeTest(name, { skip: BASH_FAMILY_SKIP }, fn)
 
 /** Writes a bash script that sources the family and runs the given lines. */
 function writeScript(dir: string, name: string, lines: readonly string[]): string {

@@ -5,7 +5,7 @@ import { readdirSync, readFileSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import { BUILD_IDENTITY_FILE, loadedBuildIdentity, UNKNOWN_BUILD_IDENTITY } from "../src/build-identity.js"
 import { parseLogLine } from "../src/index.js"
-import { findBashFamily, makeDir } from "./helpers.js"
+import { BASH_FAMILY_SKIP, findBashFamily, makeDir } from "./helpers.js"
 
 /**
  * The identity of the build a run was made of: the run log answers "which build produced this
@@ -144,7 +144,7 @@ test("TST-CLG-016: a build whose stamp cannot be read is unknown", (t) => {
   assert.equal(loadedBuildIdentity(join(dir, "fourth.mjs")), UNKNOWN_BUILD_IDENTITY, "an identity that could forge a line")
 })
 
-test("TST-CLG-016: the end line of a bash run names the build the script belongs to", (t) => {
+test("TST-CLG-016: the end line of a bash run names the build the script belongs to", { skip: BASH_FAMILY_SKIP }, (t) => {
   const scriptDir = makeDir(t)
   writeFileSync(join(scriptDir, BUILD_IDENTITY_FILE), stampOf(FIRST_BUILD))
   const script = join(scriptDir, "run.sh")
@@ -167,7 +167,7 @@ test("TST-CLG-016: the end line of a bash run names the build the script belongs
   assert.match(end, new RegExp(`build_id=${FIRST_BUILD}\\b`), end)
 })
 
-test("TST-CLG-016: the end line of a bash run of a build without an identity names the build as unknown", (t) => {
+test("TST-CLG-016: the end line of a bash run of a build without an identity names the build as unknown", { skip: BASH_FAMILY_SKIP }, (t) => {
   const scriptDir = makeDir(t)
   const script = join(scriptDir, "run.sh")
   writeFileSync(

@@ -4,7 +4,7 @@ import { spawnSync } from "node:child_process"
 import { readdirSync, readFileSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import { createLogger } from "../src/index.js"
-import { AT, findBashFamily, makeDir, memoryStream, testEnv } from "./helpers.js"
+import { AT, BASH_FAMILY_SKIP, findBashFamily, makeDir, memoryStream, testEnv } from "./helpers.js"
 
 /**
  * SRQ-CLG-016: when a run ends, one line with the event `<program>.run.finished` names the
@@ -49,7 +49,7 @@ test("TST-CLG-016: a run that logged nothing gets no end line and leaves no arch
   assert.deepEqual(archives, [])
 })
 
-test("TST-CLG-016: a run of the bash family ends with its end line", (t) => {
+test("TST-CLG-016: a run of the bash family ends with its end line", { skip: BASH_FAMILY_SKIP }, (t) => {
   const root = makeDir(t)
   const logDir = join(root, "logs")
   const script = join(root, "demo.sh")
@@ -101,7 +101,7 @@ test("TST-CLG-016: without a code the end line takes process.exitCode, and says 
   assert.equal(endLineIn(dirNone)[3], "missing")
 })
 
-test("TST-CLG-016: the end line of the bash family carries the exit code of the script", (t) => {
+test("TST-CLG-016: the end line of the bash family carries the exit code of the script", { skip: BASH_FAMILY_SKIP }, (t) => {
   const root = makeDir(t)
   const logDir = join(root, "logs")
   const script = join(root, "demo.sh")

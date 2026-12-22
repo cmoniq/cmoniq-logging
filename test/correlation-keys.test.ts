@@ -4,7 +4,7 @@ import { spawnSync } from "node:child_process"
 import { readFileSync, readdirSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import { createLogger, withContext } from "../src/index.js"
-import { AT, findBashFamily, makeDir, testEnv } from "./helpers.js"
+import { AT, BASH_FAMILY_SKIP, findBashFamily, makeDir, testEnv } from "./helpers.js"
 
 /** Writes a bash script that sources the family of the ecosystem and runs the given lines. */
 function writeScript(dir: string, name: string, lines: readonly string[]): string {
@@ -96,7 +96,7 @@ test("TST-CLG-009: a JSON line carries every set key as a top-level field", (t) 
   assert.equal(parsed.cmon_request, "req-9")
 })
 
-test("TST-CLG-009: the bash family writes the same keys at the end of the line", (t) => {
+test("TST-CLG-009: the bash family writes the same keys at the end of the line", { skip: BASH_FAMILY_SKIP }, (t) => {
   const scriptDir = makeDir(t)
   const script = writeScript(scriptDir, "keys.sh", ['init_clog "keys"', 'clog_info "a line with the keys"'])
   runBash(
@@ -176,7 +176,7 @@ test("TST-CLG-011: childEnv passes every correlation key that is set", (t) => {
   assert.equal(child.cmon_request, undefined)
 })
 
-test("TST-CLG-011: a bash child of a typescript parent writes the same keys", (t) => {
+test("TST-CLG-011: a bash child of a typescript parent writes the same keys", { skip: BASH_FAMILY_SKIP }, (t) => {
   const parentDir = makeDir(t)
   const parent = createLogger({
     name: "parent",

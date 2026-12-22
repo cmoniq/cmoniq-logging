@@ -4,7 +4,7 @@ import { spawnSync } from "node:child_process"
 import { existsSync, mkdirSync, readFileSync, readdirSync, utimesSync, writeFileSync } from "node:fs"
 import { basename, dirname, join } from "node:path"
 import { createLogger, resolveLogDir, type Logger } from "../src/index.js"
-import { AT, findBashFamily, makeDir, memoryStream, testEnv } from "./helpers.js"
+import { AT, BASH_FAMILY_SKIP, findBashFamily, makeDir, memoryStream, testEnv } from "./helpers.js"
 
 /** Writes one line through the logger, so that the caller of the line is a known one. */
 function writeInfo(logger: Logger): void {
@@ -319,7 +319,7 @@ test("TST-CLG-001: explicit dir never touches HOME", (t) => {
   assert.ok(existsSync(logger.archivePath))
 })
 
-test("TST-CLG-008: a bash child joins the run archive of the typescript parent through the shared environment variables", (t) => {
+test("TST-CLG-008: a bash child joins the run archive of the typescript parent through the shared environment variables", { skip: BASH_FAMILY_SKIP }, (t) => {
   const parentDir = makeDir(t)
   const parent = createLogger({
     name: "parent",

@@ -4,7 +4,7 @@ import { spawnSync } from "node:child_process"
 import { readdirSync, readFileSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import { createLogger } from "../src/index.js"
-import { AT, findBashFamily, makeDir, memoryStream, testEnv } from "./helpers.js"
+import { AT, BASH_FAMILY_SKIP, findBashFamily, makeDir, memoryStream, testEnv } from "./helpers.js"
 
 /**
  * SRQ-CLG-006: the console line of a warning or an error starts with `WARN:` or `ERR:`, unless
@@ -36,7 +36,7 @@ test("TST-CLG-006: by default the console line of an error starts with ERR:", (t
   assert.equal(stderr.output(), "ERR: the work broke\n")
 })
 
-test("TST-CLG-006: the bash family turns the prefix off with CLOG_CONSOLE_PREFIX=false", (t) => {
+test("TST-CLG-006: the bash family turns the prefix off with CLOG_CONSOLE_PREFIX=false", { skip: BASH_FAMILY_SKIP }, (t) => {
   const root = makeDir(t)
   const script = join(root, "demo.sh")
   writeFileSync(script, ["#!/usr/bin/env bash", `source "${findBashFamily()}"`, 'init_clog "demo"', 'clog_error "REFUSED: no task t-abc was found."', "exit 1", ""].join("\n"))

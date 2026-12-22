@@ -6,7 +6,7 @@ import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
 import { pathToFileURL } from "node:url"
 import { countGroups, loadRedactRules, redactText, REDACT_RULES_PATH } from "../src/redact.js"
-import { findBashFamily, PACKAGE_ROOT } from "./helpers.js"
+import { BASH_FAMILY_SKIP, findBashFamily, PACKAGE_ROOT } from "./helpers.js"
 
 // TST-CLG-020: the shared examples hold for every language, so the three redactors agree.
 const EXAMPLES: readonly (readonly [string, string])[] = readFileSync(join(PACKAGE_ROOT, "test", "redact-examples.tsv"), "utf8")
@@ -22,7 +22,7 @@ test("TST-CLG-020: TypeScript writes every shared example as expected", () => {
   for (const [input, expected] of EXAMPLES) assert.equal(redactText(input), expected, `input: ${input}`)
 })
 
-test("TST-CLG-020: bash writes every shared example as expected", () => {
+test("TST-CLG-020: bash writes every shared example as expected", { skip: BASH_FAMILY_SKIP }, () => {
   const formatters = join(dirname(findBashFamily()), "lib", "cmon_logging_formatters.sh")
   const script = `set -euo pipefail; source "$1"; shift; for input in "$@"; do redact_text "$input"; printf '\\n'; done`
   const result = spawnSync("bash", ["-c", script, "bash", formatters, ...EXAMPLES.map(([input]) => input)], { encoding: "utf8" })
@@ -31,13 +31,15 @@ test("TST-CLG-020: bash writes every shared example as expected", () => {
 })
 
 test("TST-CLG-020: the rule file is the one every language reads, and a broken one is refused", () => {
-  assert.equal(REDACT_RULES_PATH, join(PACKAGE_ROOT, "..", "redactor", "redact-rules.tsv"))
+  const monorepoRules = join(PACKAGE_ROOT, "..", "redactor", "redact-rules.tsv")
+  const expectedRules = existsSync(monorepoRules) ? monorepoRules : join(PACKAGE_ROOT, "dist", "src", "redact-rules.tsv")
+  assert.equal(REDACT_RULES_PATH, expectedRules)
   assert.ok(loadRedactRules().length >= 8)
   assert.throws(() => loadRedactRules(join(PACKAGE_ROOT, "no-such-rules.tsv")), /ENOENT/)
   assert.equal(countGroups(String.raw`\b(a|b)\(c\)(d)`), 2)
 })
 
-test("TST-CLG-020: bash writes [REDACTION FAILED] when the rule file cannot be read", () => {
+test("TST-CLG-020: bash writes [REDACTION FAILED] when the rule file cannot be read", { skip: BASH_FAMILY_SKIP }, () => {
   const formatters = join(dirname(findBashFamily()), "lib", "cmon_logging_formatters.sh")
   const script = `source "$1"; CLOG_REDACT_RULES_PATH=/nonexistent; load_redact_rules_clog || _CLOG_REDACT_RULES_LOADED=0; redact_text "token=abc"`
   const result = spawnSync("bash", ["-c", script, "bash", formatters], { encoding: "utf8" })

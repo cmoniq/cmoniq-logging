@@ -4,7 +4,7 @@ import { execFileSync, spawn, spawnSync } from "node:child_process"
 import { existsSync, readdirSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import { createLogger, findTestFile, isTestFileName } from "../src/index.js"
-import { AT, findBashFamily, makeDir, testEnv } from "./helpers.js"
+import { AT, BASH_FAMILY_SKIP, findBashFamily, makeDir, testEnv } from "./helpers.js"
 
 /** A process whose parent has exited, so that no test file is among the arguments of its parents. */
 function startOrphanSleep(t: TestContext): number {
@@ -87,7 +87,7 @@ test("TST-CLG-019: a process without a test file among its parents is no test ru
   assert.equal(findTestFile("Error\n    at run (/a/b/run.js:1:2)", startOrphanSleep(t)), undefined)
 })
 
-test("TST-CLG-019: a bash script started by a test writes below the temp folder, not beside itself", (t) => {
+test("TST-CLG-019: a bash script started by a test writes below the temp folder, not beside itself", { skip: BASH_FAMILY_SKIP }, (t) => {
   const dir = makeDir(t)
   const temp = makeDir(t)
   const script = writeBashProbe(dir, "probe.sh")
@@ -97,7 +97,7 @@ test("TST-CLG-019: a bash script started by a test writes below the temp folder,
   assert.ok(readdirSync(join(temp, "cmon-logging-tests", "probe")).some((name) => name.endsWith("_probe.log")))
 })
 
-test("TST-CLG-019: a bash script outside a test run writes beside itself", async (t) => {
+test("TST-CLG-019: a bash script outside a test run writes beside itself", { skip: BASH_FAMILY_SKIP }, async (t) => {
   const dir = makeDir(t)
   const script = writeBashProbe(dir, "probe.sh")
   // Started by a parent that exits at once, so that the test is no longer among its parents.

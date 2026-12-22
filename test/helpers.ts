@@ -37,10 +37,10 @@ export function memoryStream(isTTY = false): WritableLike & { output: () => stri
 }
 
 /**
- * Finds the bash variation of the logging family, which lives in the repository that hosts this
- * package. The cross-language test needs the real family, not a stand-in for it.
+ * Looks up the bash variation of the logging family (`03_tools/lib/cmon_logging.sh`) in an
+ * enclosing monorepo, or returns `null` in a standalone package checkout (e.g. GitHub CI).
  */
-export function findBashFamily(): string {
+export function tryFindBashFamily(): string | null {
   let dir = PACKAGE_ROOT
   for (let depth = 0; depth < 4; depth++) {
     const candidate = join(dir, "03_tools", "lib", "cmon_logging.sh")
@@ -49,5 +49,19 @@ export function findBashFamily(): string {
     if (parent === dir) break
     dir = parent
   }
+  return null
+}
+
+/** Skip reason for cross-language bash tests when running outside the enclosing monorepo. */
+export const BASH_FAMILY_SKIP: string | false =
+  tryFindBashFamily() !== null ? false : "monorepo bash family (03_tools/lib/cmon_logging.sh) not present in standalone checkout"
+
+/**
+ * Finds the bash variation of the logging family, which lives in the repository that hosts this
+ * package. The cross-language test needs the real family, not a stand-in for it.
+ */
+export function findBashFamily(): string {
+  const found = tryFindBashFamily()
+  if (found !== null) return found
   throw new Error(`the bash family of the logging family is not found above ${PACKAGE_ROOT}`)
 }

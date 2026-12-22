@@ -4,7 +4,7 @@ import { spawnSync } from "node:child_process"
 import { readFileSync, readdirSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import { createLogger } from "../src/index.js"
-import { AT, findBashFamily, makeDir, memoryStream, testEnv } from "./helpers.js"
+import { AT, BASH_FAMILY_SKIP, findBashFamily, makeDir, memoryStream, testEnv } from "./helpers.js"
 
 /** Writes a bash script that sources the family of the ecosystem and runs the given lines. */
 function writeScript(dir: string, name: string, lines: readonly string[]): string {
@@ -181,7 +181,7 @@ test("TST-CLG-014: a name of a wrong form is written as it is and a WARN names t
   assert.match(lines[1], /the event name "BadName" does not have the form <program>\.<subject>\.<outcome>/)
 })
 
-test("TST-CLG-014: the bash family writes the name of the step behind the message", (t) => {
+test("TST-CLG-014: the bash family writes the name of the step behind the message", { skip: BASH_FAMILY_SKIP }, (t) => {
   const scriptDir = makeDir(t)
   const script = writeScript(scriptDir, "evented.sh", [
     'init_clog "evented"',
@@ -199,7 +199,7 @@ test("TST-CLG-014: the bash family writes the name of the step behind the messag
   assert.match(line, /the call was refused \| event=quotapus\.call\.refused/)
 })
 
-test("TST-CLG-014: the bash family writes a name of a wrong form and a WARN names the form it misses", (t) => {
+test("TST-CLG-014: the bash family writes a name of a wrong form and a WARN names the form it misses", { skip: BASH_FAMILY_SKIP }, (t) => {
   const scriptDir = makeDir(t)
   const script = writeScript(scriptDir, "badevent.sh", [
     'init_clog "badevent"',

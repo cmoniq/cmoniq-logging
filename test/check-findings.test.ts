@@ -4,7 +4,7 @@ import { spawnSync } from "node:child_process"
 import { readdirSync, readFileSync, statSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import { createLogger, parseLogLine } from "../src/index.js"
-import { AT, findBashFamily, makeDir, testEnv } from "./helpers.js"
+import { AT, BASH_FAMILY_SKIP, findBashFamily, makeDir, testEnv } from "./helpers.js"
 
 /**
  * The findings of the check of 2026-12-08 (cmon-logging-check-v1.md): a value cannot carry a
@@ -76,7 +76,7 @@ test("A3: the JSON line names the trace once, as cmon_trace, and the reader read
   assert.equal(parseLogLine("2026-12-05 08:30:00 | INFO     | a:b:1 | tester | old time | cmon_trace=T"), undefined, "a line without milliseconds and offset is not read")
 })
 
-test("B2 and B5 in bash: a control character is written as \\u00XX, and the folder and files are the user's alone", (t) => {
+test("B2 and B5 in bash: a control character is written as \\u00XX, and the folder and files are the user's alone", { skip: BASH_FAMILY_SKIP }, (t) => {
   const root = makeDir(t)
   const logDir = join(root, "logs")
   const script = join(root, "run.sh")
