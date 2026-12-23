@@ -38,6 +38,22 @@ test("TST-CLG-020: the rule file is the one every language reads, and a broken o
   assert.throws(() => loadRedactRules(join(PACKAGE_ROOT, "no-such-rules.tsv")), /ENOENT/)
   assert.equal(countGroups(String.raw`\b(a|b)\(c\)(d)`), 2)
   assert.equal(countGroups(String.raw`[(a)](b)[]()](c)[^]()](d)`), 3)
+  assert.equal(countGroups(String.raw`(?:non-cap)(?<named>x)(?=look)(?!neg)`), 1)
+
+  const altDir = mkdtempSync(join(tmpdir(), "cmon-logging-alt-rule-"))
+  try {
+    const altFile = join(altDir, "alt.tsv")
+    writeFileSync(altFile, "alt-secret\t\tkey=\tfoo|bar\t;\n", "utf8")
+    const [rule] = loadRedactRules(altFile)
+    const masked = "prefix key=bar; suffix".replace(rule.pattern, (_m, ...args: unknown[]) => {
+      const before = args[0] as string
+      const after = args[rule.afterGroup - 1] as string
+      return `${before}[REDACTED]${after}`
+    })
+    assert.equal(masked, "prefix key=[REDACTED]; suffix")
+  } finally {
+    rmSync(altDir, { recursive: true, force: true })
+  }
 
   const dir = mkdtempSync(join(tmpdir(), "cmon-logging-bad-rule-"))
   try {

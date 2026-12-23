@@ -114,7 +114,12 @@ def count_groups(pattern: str) -> int:
             if i + 1 < len(pattern) and pattern[i + 1] == "]":
                 i += 1
         elif ch == "(":
-            count += 1
+            # Non-capturing / lookaround groups `(?...)` do not capture, except Python named groups `(?P<name>...)`.
+            if i + 1 < len(pattern) and pattern[i + 1] == "?":
+                if i + 3 < len(pattern) and pattern[i + 2] == "P" and pattern[i + 3] == "<":
+                    count += 1
+            else:
+                count += 1
         i += 1
     return count
 
@@ -145,7 +150,7 @@ def load_redact_rules(path: Path | None = None) -> list[RedactRule]:
             raise ValueError(f"{target}: {subject} has {len(columns)} {unit} instead of 5")
         name, flags, before, secret, after = columns
         try:
-            pattern = re.compile(f"({before}){secret}({after})", re.IGNORECASE if flags == "i" else 0)
+            pattern = re.compile(f"({before})(?:{secret})({after})", re.IGNORECASE if flags == "i" else 0)
         except re.error:
             # The reason of the broken pattern is named, the pattern itself is not: it is the
             # secret the redactor exists to hide (SRQ-RDC-002).

@@ -98,7 +98,14 @@ export function countGroups(pattern: string): number {
       if (pattern[i + 1] === "^") i++
       if (pattern[i + 1] === "]") i++
     } else if (ch === "(") {
-      count++
+      // Non-capturing / lookaround groups `(?...)` do not capture, except named groups `(?<name>...)`.
+      if (pattern[i + 1] === "?") {
+        if (pattern[i + 2] === "<" && pattern[i + 3] !== "=" && pattern[i + 3] !== "!") {
+          count++
+        }
+      } else {
+        count++
+      }
     }
   }
   return count
@@ -132,7 +139,8 @@ export function loadRedactRules(path: string = REDACT_RULES_PATH): RedactRule[] 
     const [name, flags, before, secret, after] = columns
     let pattern: RegExp
     try {
-      pattern = new RegExp(`(${before})${secret}(${after})`, flags === "i" ? "gi" : "g")
+      // Wrap secret in a non-capturing group so alternation (e.g. `foo|bar`) stays scoped between before and after.
+      pattern = new RegExp(`(${before})(?:${secret})(${after})`, flags === "i" ? "gi" : "g")
     } catch {
       // The reason of the broken pattern is named, the pattern itself is not: it is the secret
       // the redactor exists to hide (SRQ-RDC-002).

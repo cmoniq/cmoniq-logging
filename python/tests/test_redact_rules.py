@@ -31,8 +31,19 @@ class RedactRulesTest(unittest.TestCase):
             load_redact_rules(PACKAGE_ROOT / "no-such-rules.tsv")
         self.assertEqual(count_groups(r"\b(a|b)\(c\)(d)"), 2)
         self.assertEqual(count_groups(r"[(a)](b)[]()](c)[^]()](d)"), 3)
+        self.assertEqual(count_groups(r"(?:non-cap)(?P<named>x)(?=look)(?!neg)"), 1)
 
         import tempfile
+
+        with tempfile.TemporaryDirectory() as tmp_alt:
+            alt_file = Path(tmp_alt) / "alt.tsv"
+            alt_file.write_text("alt-secret\t\tkey=\tfoo|bar\t;\n", encoding="utf-8")
+            rule = load_redact_rules(alt_file)[0]
+            masked = rule.pattern.sub(
+                lambda m: f"{m.group(1)}[REDACTED]{m.group(rule.after_group)}",
+                "prefix key=bar; suffix",
+            )
+            self.assertEqual(masked, "prefix key=[REDACTED]; suffix")
 
         leaked_pattern = "([unclosed-secret-pattern"
         with tempfile.TemporaryDirectory() as tmp:
