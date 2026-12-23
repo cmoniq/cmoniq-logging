@@ -2,6 +2,16 @@
 
 All notable changes to `@cmoniq/cmoniq-logging` are documented in this file.
 
+## 0.7.0 - 2026-12-23
+
+### Added
+
+- Add zero-PII `collectProblemEventCounts` aggregator for counting canonical problem events across daily JSONL log files.
+
+### Documentation
+
+- Document `collectProblemEventCounts` and its zero-PII aggregation contract in `README.md` and `llms.txt`.
+
 ## 0.6.1 - 2026-12-23
 
 ### Fixed
