@@ -1,17 +1,20 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="32" height="32" role="img" aria-label="cmon-logging">
   <rect x="0.75" y="0.75" width="30.5" height="30.5" rx="6.5" fill="#ECE3D0" stroke="#2A221B" stroke-width="1.3" />
   <g transform="translate(2.2 2.2) scale(0.86)">
-    <polygon fill="#23282E" stroke="#12110E" stroke-width="2" stroke-linejoin="round" points="4,4 28,4 28,22.5 22.5,28 4,28" />
-    <polygon fill="#E6B84C" stroke="#12110E" stroke-width="1.6" stroke-linejoin="round" points="4,4 28,4 28,9.5 4,9.5" />
-    <circle fill="#12110E" cx="7.5" cy="6.8" r="1.1" />
-    <circle fill="#12110E" cx="11" cy="6.8" r="1.1" />
-    <line stroke="#12110E" stroke-width="1.6" stroke-linecap="round" x1="15" y1="6.8" x2="24.5" y2="6.8" />
-    <rect fill="#62C788" x="7" y="12.2" width="3.2" height="2.8" rx="0.6" />
-    <line stroke="#E2DCCF" stroke-width="2.2" stroke-linecap="round" x1="12.5" y1="13.6" x2="24.5" y2="13.6" />
-    <rect fill="#E6B84C" x="7" y="17.2" width="3.2" height="2.8" rx="0.6" />
-    <line stroke="#E2DCCF" stroke-width="2.2" stroke-linecap="round" x1="12.5" y1="18.6" x2="23" y2="18.6" />
-    <rect fill="#E85454" x="7" y="22.2" width="3.2" height="2.8" rx="0.6" />
-    <line stroke="#F0A5A5" stroke-width="2.2" stroke-linecap="round" x1="12.5" y1="23.6" x2="19.5" y2="23.6" />
-    <polygon fill="#7F8A96" stroke="#12110E" stroke-width="1.6" stroke-linejoin="round" points="22.5,28 22.5,22.5 28,22.5" />
+    <polygon fill="#3F4E5E" stroke="#12110E" stroke-width="2" stroke-linejoin="round"
+    points="3.8,3.8 28.2,3.8 28.2,22.4 22.4,28.2 3.8,28.2" />
+    <polygon fill="#F0C64A" stroke="#12110E" stroke-width="1.65" stroke-linejoin="round"
+    points="3.8,3.8 28.2,3.8 28.2,9.6 3.8,9.6" />
+    <circle fill="#12110E" cx="7.4" cy="6.7" r="1.15" />
+    <circle fill="#12110E" cx="11.0" cy="6.7" r="1.15" />
+    <line stroke="#12110E" stroke-width="1.6" stroke-linecap="round" x1="15.0" y1="6.7" x2="24.6" y2="6.7" />
+    <rect fill="#62D48E" x="7.0" y="12.4" width="3.4" height="2.9" rx="0.6" />
+    <line stroke="#F2ECE0" stroke-width="2.2" stroke-linecap="round" x1="12.6" y1="13.85" x2="24.6" y2="13.85" />
+    <rect fill="#F0C64A" x="7.0" y="17.4" width="3.4" height="2.9" rx="0.6" />
+    <line stroke="#F2ECE0" stroke-width="2.2" stroke-linecap="round" x1="12.6" y1="18.85" x2="23.0" y2="18.85" />
+    <rect fill="#F05D54" x="7.0" y="22.4" width="3.4" height="2.9" rx="0.6" />
+    <line stroke="#F7B3AD" stroke-width="2.2" stroke-linecap="round" x1="12.6" y1="23.85" x2="19.6" y2="23.85" />
+    <polygon fill="#9AA8B7" stroke="#12110E" stroke-width="1.6" stroke-linejoin="round"
+    points="22.4,28.2 22.4,22.4 28.2,22.4" />
   </g>
 </svg>
