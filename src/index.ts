@@ -79,6 +79,12 @@ export {
   type ParsedLogLine,
   type TraceStatus,
 } from "./reader.js"
+export {
+  collectProblemEventCounts,
+  type CollectProblemEventsOptions,
+  type ProblemEventCount,
+  type ProblemEventSummary,
+} from "./problem-events.js"
 
 import { createLogger } from "./logger.js"
 import type { LogFields, Logger, LoggerOptions, LogLevel } from "./types.js"

@@ -334,6 +334,13 @@ with logger.outcome_line("call", ("path", "status")) as call:
 The bash family has no outcome line: a script is one run, and the end line of the run
 (`<program>.run.finished`) is its outcome line.
 
+### Zero-PII problem-event aggregation
+
+`collectProblemEventCounts(options)` scans recent archives (reading `*_csummary.log` when present
+to avoid double-counting) and returns anonymous counts (`runs`, `errors`, `refusals`, and the top
+5 canonical `<program>.<subject>.<outcome>` problem event codes) within a lookback window (default
+24 hours) without ever returning raw messages, file paths, or user fields.
+
 ## Testing
 
 ```bash

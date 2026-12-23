@@ -12,3 +12,4 @@ Zero-dependency structured archive logger, secret redactor, and canonical `.log`
 - `childEnv()` / `cmon_trace`: Propagate monotonic trace and correlation keys across parent and child processes.
 - `outcomeLine(subject, fields)`: Record one typed end-of-work summary line with duration and missing-field detection.
 - `parseLogLine(line)`: Parse canonical pipe-delimited `.log` and `.jsonl` archive lines for read-only inspection.
+- `collectProblemEventCounts(options)`: Aggregate anonymous run, error, refusal, and top canonical `<program>.<subject>.<outcome>` problem-event counts over recent log archives (zero raw messages or paths).
