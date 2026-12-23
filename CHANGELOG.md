@@ -2,6 +2,17 @@
 
 All notable changes to `@cmoniq/cmoniq-logging` are documented in this file.
 
+## 0.6.1 - 2026-12-23
+
+### Fixed
+
+- Isolate alternation groups in TypeScript and Python secret redaction patterns so partial patterns cannot leak into adjacent branches.
+- Reject uncompilable redaction-rule patterns consistently across TypeScript, Python, and Bash without echoing the offending pattern text in error output.
+
+### Documentation
+
+- Document inline space-separated API key matching and invalid redaction-rule refusal behavior in `README.md`.
+
 ## 0.6.0 - 2026-12-22
 
 ### Added
