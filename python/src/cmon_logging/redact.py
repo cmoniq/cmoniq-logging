@@ -119,6 +119,17 @@ def count_groups(pattern: str) -> int:
     return count
 
 
+def _rule_subject(columns: list[str], line_number: int) -> str:
+    """Name a broken rule: its name when it is safe to quote, the line of the file otherwise.
+
+    A rule whose text is not a plain name is never quoted, so a broken rule file cannot put its
+    own text into the error that names it (SRQ-RDC-002).
+    """
+    if len(columns) >= 2 and _SAFE_RULE_NAME.match(columns[0]):
+        return f"the rule {columns[0]!r}"
+    return f"line {line_number}"
+
+
 def load_redact_rules(path: Path | None = None) -> list[RedactRule]:
     """Read the shared rule file; each line becomes `(before)secret(after)` with the flags it names."""
     target = REDACT_RULES_PATH if path is None else path
@@ -128,18 +139,23 @@ def load_redact_rules(path: Path | None = None) -> list[RedactRule]:
         if not line.strip() or line.startswith("#"):
             continue
         columns = line.split("\t")
+        subject = _rule_subject(columns, line_number)
         if len(columns) != 5:
             unit = "column" if len(columns) == 1 else "columns"
-            if len(columns) >= 2 and _SAFE_RULE_NAME.match(columns[0]):
-                subject = f"the rule {columns[0]!r}"
-            else:
-                subject = f"line {line_number}"
             raise ValueError(f"{target}: {subject} has {len(columns)} {unit} instead of 5")
         name, flags, before, secret, after = columns
+        try:
+            pattern = re.compile(f"({before}){secret}({after})", re.IGNORECASE if flags == "i" else 0)
+        except re.error:
+            # The reason of the broken pattern is named, the pattern itself is not: it is the
+            # secret the redactor exists to hide (SRQ-RDC-002).
+            raise ValueError(
+                f"{target}: {subject} has a pattern that is not a valid regular expression"
+            ) from None
         rules.append(
             RedactRule(
                 name=name,
-                pattern=re.compile(f"({before}){secret}({after})", re.IGNORECASE if flags == "i" else 0),
+                pattern=pattern,
                 after_group=2 + count_groups(before) + count_groups(secret),
             )
         )
@@ -162,6 +178,7 @@ def redact_text(text: str) -> str:
             lambda match, rule=rule: f"{match.group(1)}{REDACTED}{match.group(rule.after_group) or ''}", out
         )
     return out
+
 
 def _serialize_error(err: BaseException) -> dict[str, Any]:
     result: dict[str, Any] = {

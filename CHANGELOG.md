@@ -16,6 +16,7 @@ All notable changes to `@cmoniq/cmoniq-logging` are documented in this file.
 ### Fixed
 
 - Avoid echoing malformed rule text in redaction-rule error messages and ignore parentheses inside regex character classes (`[...]`) when counting capture groups across TypeScript and Python.
+- Match space-separated `api key` assignments in the shared rule file, so that the three languages hide them alike.
 
 ### Documentation
 

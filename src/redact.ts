@@ -104,6 +104,17 @@ export function countGroups(pattern: string): number {
   return count
 }
 
+/**
+ * The subject of a broken rule: the name of the rule when it is safe to quote, the line of the
+ * file otherwise. A rule whose text is not a plain name is never quoted, so a broken rule file
+ * cannot put its own text into the error that names it (SRQ-RDC-002).
+ */
+function ruleSubject(columns: readonly string[], lineNumber: number): string {
+  return columns.length >= 2 && SAFE_RULE_NAME.test(columns[0])
+    ? `the rule "${columns[0]}"`
+    : `line ${lineNumber}`
+}
+
 /** Reads the shared rule file; each line becomes `(before)secret(after)` with the flags it names. */
 export function loadRedactRules(path: string = REDACT_RULES_PATH): RedactRule[] {
   const rules: RedactRule[] = []
@@ -113,18 +124,23 @@ export function loadRedactRules(path: string = REDACT_RULES_PATH): RedactRule[] 
     const line = lines[index].replace(/\r$/, "")
     if (line.trim() === "" || line.startsWith("#")) continue
     const columns = line.split("\t")
+    const subject = ruleSubject(columns, lineNumber)
     if (columns.length !== 5) {
       const unit = columns.length === 1 ? "column" : "columns"
-      const subject =
-        columns.length >= 2 && SAFE_RULE_NAME.test(columns[0])
-          ? `the rule "${columns[0]}"`
-          : `line ${lineNumber}`
       throw new Error(`${path}: ${subject} has ${columns.length} ${unit} instead of 5`)
     }
     const [name, flags, before, secret, after] = columns
+    let pattern: RegExp
+    try {
+      pattern = new RegExp(`(${before})${secret}(${after})`, flags === "i" ? "gi" : "g")
+    } catch {
+      // The reason of the broken pattern is named, the pattern itself is not: it is the secret
+      // the redactor exists to hide (SRQ-RDC-002).
+      throw new Error(`${path}: ${subject} has a pattern that is not a valid regular expression`)
+    }
     rules.push({
       name,
-      pattern: new RegExp(`(${before})${secret}(${after})`, flags === "i" ? "gi" : "g"),
+      pattern,
       afterGroup: 2 + countGroups(before) + countGroups(secret),
     })
   }

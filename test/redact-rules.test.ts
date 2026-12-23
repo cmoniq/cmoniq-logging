@@ -56,6 +56,68 @@ test("TST-CLG-020: the rule file is the one every language reads, and a broken o
   }
 })
 
+test("TST-CLG-020: a broken rule is named by its name, and its text never reaches the error", () => {
+  const dir = mkdtempSync(join(tmpdir(), "cmon-logging-broken-rule-"))
+  try {
+    const bad = join(dir, "bad.tsv")
+    const leakedPattern = "[unclosed-secret-class"
+    writeFileSync(bad, `broken-rule\ti\t\t${leakedPattern}\t\n`, "utf8")
+    assert.throws(
+      () => loadRedactRules(bad),
+      (err: unknown) => {
+        const msg = err instanceof Error ? err.message : String(err)
+        return (
+          /the rule "broken-rule" has a pattern that is not a valid regular expression/.test(msg) &&
+          !msg.includes(leakedPattern)
+        )
+      },
+    )
+
+    const short = join(dir, "short.tsv")
+    writeFileSync(short, "spaced-rule\ti\tonly-three-columns\n", "utf8")
+    assert.throws(
+      () => loadRedactRules(short),
+      (err: unknown) => {
+        const msg = err instanceof Error ? err.message : String(err)
+        return /the rule "spaced-rule" has 3 columns instead of 5/.test(msg)
+      },
+    )
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test("TST-CLG-020: bash writes [REDACTION FAILED] when a rule of the file does not compile", { skip: BASH_FAMILY_SKIP }, () => {
+  const formatters = join(dirname(findBashFamily()), "lib", "cmon_logging_formatters.sh")
+  const dir = mkdtempSync(join(tmpdir(), "cmon-logging-bad-rule-"))
+  try {
+    const bad = join(dir, "bad.tsv")
+    const leakedPattern = "[unclosed-secret-class"
+    writeFileSync(bad, `broken-rule\ti\t\t${leakedPattern}\t\n`, "utf8")
+    const script = `source "$1"; CLOG_REDACT_RULES_PATH="$2"; load_redact_rules_clog || _CLOG_REDACT_RULES_LOADED=0; redact_text "token=abc"`
+    const result = spawnSync("bash", ["-c", script, "bash", formatters, bad], { encoding: "utf8" })
+    assert.equal(result.stdout, "[REDACTION FAILED]")
+    assert.equal(result.stderr, "", "the broken rule must not reach the error output")
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test("TST-CLG-020: bash counts the groups of a pattern like the other two languages", { skip: BASH_FAMILY_SKIP }, () => {
+  const formatters = join(dirname(findBashFamily()), "lib", "cmon_logging_formatters.sh")
+  const patterns = [
+    String.raw`\b(a|b)\(c\)(d)`,
+    String.raw`[(a)](b)[]()](c)[^]()](d)`,
+    String.raw`[]()](x)[^]()](y)`,
+    String.raw`[(a)](b)[\](c)](d)`,
+  ]
+  const script = `source "$1"; shift; for pattern in "$@"; do count_groups_clog "$pattern"; printf '%s\\n' "$REPLY"; done`
+  const result = spawnSync("bash", ["-c", script, "bash", formatters, ...patterns], { encoding: "utf8" })
+  assert.equal(result.status, 0, result.stderr)
+  const counts = result.stdout.split("\n").slice(0, -1).map((value) => Number(value))
+  assert.deepEqual(counts, patterns.map((pattern) => countGroups(pattern)))
+})
+
 test("TST-CLG-020: bash writes [REDACTION FAILED] when the rule file cannot be read", { skip: BASH_FAMILY_SKIP }, () => {
   const formatters = join(dirname(findBashFamily()), "lib", "cmon_logging_formatters.sh")
   const script = `source "$1"; CLOG_REDACT_RULES_PATH=/nonexistent; load_redact_rules_clog || _CLOG_REDACT_RULES_LOADED=0; redact_text "token=abc"`

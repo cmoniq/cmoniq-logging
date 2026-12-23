@@ -43,6 +43,27 @@ class RedactRulesTest(unittest.TestCase):
             self.assertIn("has 1 column instead of 5", str(ctx.exception))
             self.assertNotIn(leaked_pattern, str(ctx.exception))
 
+    def test_a_broken_rule_is_named_and_its_text_never_reaches_the_error(self) -> None:
+        import tempfile
+
+        leaked_pattern = "[unclosed-secret-class"
+        with tempfile.TemporaryDirectory() as tmp:
+            bad = Path(tmp) / "bad.tsv"
+            bad.write_text(f"broken-rule\ti\t\t{leaked_pattern}\t\n", encoding="utf-8")
+            with self.assertRaises(ValueError) as ctx:
+                load_redact_rules(bad)
+            self.assertIn(
+                "the rule 'broken-rule' has a pattern that is not a valid regular expression",
+                str(ctx.exception),
+            )
+            self.assertNotIn(leaked_pattern, str(ctx.exception))
+
+            short = Path(tmp) / "short.tsv"
+            short.write_text("spaced-rule\ti\tonly-three-columns\n", encoding="utf-8")
+            with self.assertRaises(ValueError) as ctx:
+                load_redact_rules(short)
+            self.assertIn("the rule 'spaced-rule' has 3 columns instead of 5", str(ctx.exception))
+
 
 if __name__ == "__main__":
     unittest.main()
