@@ -29,3 +29,4 @@ token="abc def"	token="[REDACTED] def"
 contact alice.smith@example.org today	contact [REDACTED] today
 iban DE89370400440532013000 sent	iban [REDACTED] sent
 call +49 170 1234567 now	call [REDACTED] now
+header -----BEGIN RSA PRIVATE KEY-----	header [REDACTED]
