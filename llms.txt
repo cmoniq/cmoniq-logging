@@ -2,7 +2,7 @@
 
 > Correlated, redacted, race-free local log archives shared across TypeScript, Python, and Bash.
 
-Zero-dependency structured archive logger, secret redactor, and canonical `.log`/`.jsonl` parser shared across Cmoniq CLIs (`tracehound` reads its archives read-only).
+Structured archive logger, secret redactor, and canonical `.log`/`.jsonl` parser shared across Cmoniq CLIs (resolves TypeScript XDG state roots via zero-dependency `@cmoniq/cmoniq-config`; zero runtime dependencies in Python and Bash; `tracehound` reads its archives read-only).
 
 ## Entry points
 - [README](README.md): Install, TypeScript and Python usage, stream discipline, redaction, retention caps, and outcome lines.

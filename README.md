@@ -22,7 +22,7 @@
 
 ---
 
-Zero runtime dependencies in both TypeScript (Node >= 22, ESM) and Python (Python >= 3.10), plus Bash.
+TypeScript (Node >= 22, ESM; resolves XDG state roots through zero-dependency `@cmoniq/cmoniq-config`), zero-dependency Python (Python >= 3.10), and Bash.
 
 ## Install
 
