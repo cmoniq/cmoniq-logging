@@ -1,6 +1,7 @@
 import { appendFileSync, existsSync, mkdirSync, renameSync, statSync, unlinkSync, writeFileSync } from "node:fs"
-import { homedir, tmpdir } from "node:os"
+import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
+import { xdgStateHome } from "@cmoniq/cmoniq-config"
 import {
   cleanupOldArchives,
   DEFAULT_CLEANUP_INTERVAL_MS,
@@ -87,10 +88,7 @@ export function resolveLogDir(
     const tempDir = env.TMPDIR && env.TMPDIR.trim() !== "" ? env.TMPDIR.trim() : tmpdir()
     return { logDir: join(tempDir, TEST_LOG_DIR_NAME, sanitizeProgramName(program)), isClogDir: false }
   }
-  const stateHome =
-    env.XDG_STATE_HOME && env.XDG_STATE_HOME.trim() !== ""
-      ? env.XDG_STATE_HOME.trim()
-      : join(env.HOME || homedir(), ".local", "state")
+  const stateHome = xdgStateHome(env)
   return {
     logDir: join(stateHome, "cmon-logging", sanitizeProgramName(program)),
     isClogDir: false,

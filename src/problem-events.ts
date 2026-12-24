@@ -7,8 +7,8 @@
  * and never returns raw log messages, paths, arguments, or user fields.
  */
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs"
-import { homedir } from "node:os"
 import { join } from "node:path"
+import { xdgStateHome } from "@cmoniq/cmoniq-config"
 import { isValidEventName } from "./error.js"
 import { parseLogLine, type ParsedLogLine } from "./reader.js"
 
@@ -58,10 +58,7 @@ export interface CollectProblemEventsOptions {
 }
 
 function defaultCmonLoggingRoot(env: NodeJS.ProcessEnv): string {
-  const xdgState = env.XDG_STATE_HOME?.trim()
-  const home = env.HOME?.trim() || homedir()
-  const stateHome = xdgState && xdgState.length > 0 ? xdgState : join(home, ".local", "state")
-  return join(stateHome, "cmon-logging")
+  return join(xdgStateHome(env), "cmon-logging")
 }
 
 function parseLineEpochMs(timestamp: string): number {

@@ -39,6 +39,9 @@
   "engines": {
     "node": ">=22.0.0"
   },
+  "dependencies": {
+    "@cmoniq/cmoniq-config": "^0.5.0"
+  },
   "devDependencies": {
     "@cmoniq/cmoniq-rizzler": "^0.2.0",
     "@types/node": "^24.0.0",
