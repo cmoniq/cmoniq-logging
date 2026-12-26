@@ -43,7 +43,7 @@
     "@cmoniq/cmoniq-config": "^0.5.0"
   },
   "devDependencies": {
-    "@cmoniq/cmoniq-rizzler": "^0.2.0",
+    "@cmoniq/cmoniq-rizzler": "^0.3.0",
     "@types/node": "^24.0.0",
     "typescript": "^5.8.2"
   }
