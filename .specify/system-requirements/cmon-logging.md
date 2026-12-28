@@ -24,8 +24,7 @@ inspection, and redaction delegated to redactor.
 | **program** | The name a program gives to the library: it names the archive, the summary and the directory of the program. |
 | **archive** | The file that holds the log entries of one run, named with the time of the run. |
 | **summary** | The file that holds the important entries of the runs of one program, beside the archives. |
-| **trace id** | The id that names one run: every line of that run carries it, also the lines of its child processes and of its parts in other languages. |
-| **caller** | The place in the code that wrote the entry: the module, the function and the line. |
+| **log call-site** | The place in the code that wrote the entry: the module, the function and the line (written into the `caller` column of a text log line). |
 | **child environment** | The environment a program hands to the processes it spawns: the path of the archive of the run, the path of the summary, the trace id and the correlation keys that are set. |
 | **outcome line** | the one line of a piece of work that ends with an outcome — a call that a service answers, a command that it runs — written when the work ends |
 

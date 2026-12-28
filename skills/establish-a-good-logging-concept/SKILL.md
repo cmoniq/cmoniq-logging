@@ -12,8 +12,8 @@ This skill is for work **on cmon-logging itself** (TypeScript `src/`, Python `py
 `03_tools/lib/cmon_logging*.sh`), not for using the library in a project.
 
 Before you change the library, find the items below that your change touches. A change that breaks an
-**OK** item needs Simon's decision; a change that turns a **DEV** item into OK is welcome; a **CHOICE**
-stays unless Simon revisits it. When the answer of an item changes, change its row here in the same commit.
+**OK** item needs maintainer approval; a change that turns a **DEV** item into OK is welcome; a **CHOICE**
+stays unless a maintainer revisits it. When the answer of an item changes, change its row here in the same commit.
 The three languages share one format (SRQ-CLG-006, SRQ-CLG-008): a change lands in all three, with a test.
 
 **Answers:** OK - follows the knowledge; CHOICE - deviates on purpose, with its reason; DEV - an open
@@ -65,5 +65,4 @@ deviation.
 | E5 | an error logged once, with its causes; the stack where it is needed | Sonar RSPEC-2139; Errlog | name, message, code, five causes on the line, the stack only in the archive (SRQ-CLG-013) | OK |
 | E6 | one wide line per piece of work (a call served, a command run): every field the reader needs, on one line | Stripe canonical log lines; Honeycomb wide events | `outcomeLine` / `outcome_line`: the fields are named at the start, the line is written at the end with `duration_ms`; a field never given is `missing` and makes the line a WARN, work left without an outcome ends as `failed`. bash has none: a script is one run, and its end line is its outcome line | OK |
 
-**State of 2026-12-08:** 17 OK, 3 CHOICE, 1 DEV (D2). The check behind this table is
-`06_agents_working_directory/process-review/drafts/cmon-logging-check-v1.md`.
+**State of 2026-12-08:** 17 OK, 3 CHOICE, 1 DEV (D2).

@@ -1,15 +1,17 @@
-# @cmoniq/cmoniq-logging
+<!-- generated: public-kit.llms-header -->
+# cmon-logging (@cmoniq/cmoniq-logging)
 
 > Correlated, redacted, race-free local log archives shared across TypeScript, Python, and Bash.
 
-Structured archive logger, secret redactor, and canonical `.log`/`.jsonl` parser shared across Cmoniq CLIs (resolves TypeScript XDG state roots via zero-dependency `@cmoniq/cmoniq-config`; zero runtime dependencies in Python and Bash; `tracehound` reads its archives read-only).
+Structured archive logger and parser shared across Cmoniq CLIs.
 
 ## Entry points
-- [README](README.md): Install, TypeScript and Python usage, stream discipline, redaction, retention caps, and outcome lines.
+- [README](README.md): Install, usage, and TypeScript API.
+<!-- /generated -->
 
 ## TypeScript API
 - `createLogger(options)`: Create a scoped logger writing stderr-safe console lines and race-free XDG/JSONL archives with `Symbol.dispose` cleanup.
-- `childEnv()` / `cmon_trace`: Propagate monotonic trace and correlation keys across parent and child processes.
-- `outcomeLine(subject, fields)`: Record one typed end-of-work summary line with duration and missing-field detection.
+- `logger.childEnv()` / `cmon_trace`: `Logger` instance method (`createLogger(...).childEnv()`) and shell helper propagating monotonic trace and correlation keys across parent and child processes.
+- `logger.outcomeLine(subject, fields)`: `Logger` instance method recording one typed end-of-work summary line with duration and missing-field detection.
 - `parseLogLine(line)`: Parse canonical pipe-delimited `.log` and `.jsonl` archive lines for read-only inspection.
 - `collectProblemEventCounts(options)`: Aggregate anonymous run, error, refusal, and top canonical `<program>.<subject>.<outcome>` problem-event counts over recent log archives (zero raw messages or paths).

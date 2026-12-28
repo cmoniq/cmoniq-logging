@@ -11,7 +11,7 @@ ai_reason: "Split from UC-CLG-001 during the Wave A requirements review (v4)."
 >
 > **Required by:** [PRQ-CLG-001](../intent/PRQ-CLG-001-the-logs-of-a-run-are-written-through-one-shared-library.md)
 >
-> **Realised by:** `src/error.ts`, `src/outcome-line.ts`, `src/logger.ts`, `python/src/cmon_logging/error.py`, `python/src/cmon_logging/outcome_line.py`, `python/src/cmon_logging/logger_core.py`
+> **Realised by:** `src/error.ts`, `src/outcome-line.ts`, `src/logger.ts`, `src/problem-events.ts`, `python/src/cmon_logging/error.py`, `python/src/cmon_logging/outcome_line.py`, `python/src/cmon_logging/logger_core.py`
 
 ## Story
 
@@ -52,4 +52,4 @@ The program uses cmon-logging.
 
 ## Acceptance criteria
 
-`test/error-cause-and-event.test.ts`, `test/run-end-line.test.ts`, `test/outcome-line.test.ts`, `test/bash-family.test.ts`, and their Python counterparts prove SRQ-CLG-013, 014, 016, 017, and 018.
+`test/error-cause-and-event.test.ts`, `test/run-end-line.test.ts`, `test/outcome-line.test.ts`, `test/problem-events.test.ts`, `test/bash-family.test.ts`, and their Python counterparts prove SRQ-CLG-013, 014, 016, 017, 018, and 021.

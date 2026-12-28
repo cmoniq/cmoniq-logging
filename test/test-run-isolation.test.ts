@@ -103,8 +103,8 @@ test("TST-CLG-019: a bash script outside a test run writes beside itself", { ski
   // Started by a parent that exits at once, so that the test is no longer among its parents.
   execFileSync("bash", ["-c", `bash "${script}" >/dev/null 2>&1 &`], { env: { PATH: process.env.PATH, HOME: process.env.HOME } })
   const clog = join(dir, "_clog")
-  for (let waited = 0; waited < 5000 && !(existsSync(clog) && readdirSync(clog).some((n) => n.endsWith("_probe.log"))); waited += 50) {
-    await new Promise((resolve) => setTimeout(resolve, 50))
+  for (let waited = 0; waited < 5000 && !(existsSync(clog) && readdirSync(clog).some((n) => n.endsWith("_probe.log"))); waited += 15) {
+    await new Promise((resolve) => setTimeout(resolve, 15))
   }
   assert.ok(readdirSync(clog).some((name) => name.endsWith("_probe.log")))
   assert.ok(existsSync(join(clog, ".gitignore")), "the folder beside the script keeps its logs out of git")

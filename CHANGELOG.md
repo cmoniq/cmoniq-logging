@@ -2,6 +2,16 @@
 
 All notable changes to `@cmoniq/cmoniq-logging` are documented in this file.
 
+## 0.7.1 - 2026-12-28
+
+### Changed
+
+- Resolve XDG state directories through `@cmoniq/cmoniq-config` for consistent cross-platform log and archive paths.
+
+### Fixed
+
+- Remove workstation-specific paths and placeholder names from the bundled rizzdeck and skill documentation.
+
 ## 0.7.0 - 2026-12-23
 
 ### Added
