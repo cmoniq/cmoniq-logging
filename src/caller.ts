@@ -47,18 +47,30 @@ function isSkipped(file: string, skipPaths: readonly string[]): boolean {
   return skipPaths.some((path) => file === path || file.startsWith(path + sep))
 }
 
-/** Returns the first stack frame outside of this package and the skipped paths. */
-export function captureCaller(skipPaths: readonly string[] = callerSkipPathsOf()): CallerInfo {
+/** The first stack frame outside of this package and the skipped paths, with its file. */
+function findCallerFrame(skipPaths: readonly string[]): { frame: NodeJS.CallSite; file: string } | undefined {
   for (const frame of readFrames()) {
-    const file = frame.getFileName()
-    if (!file) continue
-    const resolved = toPath(file)
-    if (isSkipped(resolved, skipPaths)) continue
-    return {
-      module: basename(resolved, extname(resolved)) || "unknown",
-      func: frame.getFunctionName() || frame.getMethodName() || "unknown",
-      line: frame.getLineNumber() ?? 0,
-    }
+    const name = frame.getFileName()
+    if (!name) continue
+    const file = toPath(name)
+    if (!isSkipped(file, skipPaths)) return { frame, file }
   }
-  return UNKNOWN_CALLER
+  return undefined
+}
+
+/** Returns the caller outside of this package and the skipped paths. */
+export function captureCaller(skipPaths: readonly string[] = callerSkipPathsOf()): CallerInfo {
+  const caller = findCallerFrame(skipPaths)
+  if (caller === undefined) return UNKNOWN_CALLER
+  const { frame, file } = caller
+  return {
+    module: basename(file, extname(file)) || "unknown",
+    func: frame.getFunctionName() || frame.getMethodName() || "unknown",
+    line: frame.getLineNumber() ?? 0,
+  }
+}
+
+/** Returns the file of the caller outside of this package, or `undefined` when the stack names none. */
+export function captureCallerFile(): string | undefined {
+  return findCallerFrame(callerSkipPathsOf())?.file
 }

@@ -15,3 +15,4 @@ Structured archive logger and parser shared across Cmoniq CLIs.
 - `logger.outcomeLine(subject, fields)`: `Logger` instance method recording one typed end-of-work summary line with duration and missing-field detection.
 - `parseLogLine(line)`: Parse canonical pipe-delimited `.log` and `.jsonl` archive lines for read-only inspection.
 - `collectProblemEventCounts(options)`: Aggregate anonymous run, error, refusal, and top canonical `<program>.<subject>.<outcome>` problem-event counts over recent log archives (zero raw messages or paths).
+- `connectTo(target, type, possibleTargets?)`, `connectFrom(source, type)`: Declare a connection to another tool and record it at most once an hour in `$XDG_STATE_HOME/cmoniq/connections`, with addresses shortened to scheme, host and port, never failing the caller.

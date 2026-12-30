@@ -100,10 +100,10 @@ Sink write/close failures are isolated (reported to `onSinkError` if provided) s
    - Plain archives are deleted after 30 days, `_WARN` and `_ERROR` archives after 150 days; the summary and the archive of the running session are never deleted by age or by cap. Retention scans are throttled via `.last_cleanup` (`cleanupIntervalMs`, default 24 h) so high-frequency CLIs don't pay `readdir`/`stat` overhead on every invocation. The same scan keeps the directory below its size cap (`maxArchiveBytes`, default 1 GiB) and file-count cap (`maxArchiveFiles`, default 100000), evicting the oldest archives first regardless of outcome.
 4. **Canonical family line format (single-line safe):**
    ```text
-   2026-12-05 08:30:00.123+01:00 | INFO     | server:start:42 | simon | server started | port=8080 | cmon_trace=01J8ZC5M4K9W6R7T8Q9V0X1Y2Z
+   2026-12-05 08:30:00.123+01:00 | INFO     | server:start:42 | dev | server started | port=8080 | cmon_trace=01J8ZC5M4K9W6R7T8Q9V0X1Y2Z
    ```
    The time carries milliseconds and the offset of the zone. Line breaks in messages/fields are escaped (`\n`), every other control character is written as `\u00XX`, and a `|` inside the caller, the user, the message or the fields is escaped (`\|`), so every line splits on ` | ` into the same columns and grep/awk parsers never break. The bash family writes the same escapes. Pass `format: "jsonl"` (or attach `createJsonlSink(...)`) for structured JSON Lines.
-5. **Security & hygiene:** Built-in `defaultRedact` masks sensitive field keys and the inline secrets that `redact-rules.tsv` describes: the bearer token of a header, a url that carries a user and a password, the token prefix of GitHub, the token prefix of OpenAI and the value of a password, secret or api key field (the words of the api key may be separated by a space, a dash or an underscore). TypeScript, Python and bash read this one file, so the three languages hide the same text; `test/redact-examples.tsv` holds inputs with the text each language must write, and the tests of all three run it. After `token:` a value is hidden only when it looks like a key (20 or more letters, digits or `._~+/=-`), so `approval token: the board` stays readable; `token=` hides any value. A rule file that cannot be read or that breaks - a rule with the wrong number of columns, or a pattern that does not compile - turns every message into `[REDACTION FAILED]` instead of writing it unmasked, and the text of the broken rule never reaches the error output. A private key spans several lines, which the shared syntax cannot express: TypeScript and Python mask it in their code. A key is split into its words (`accessToken`, `access_token` and `access-token` all become `access token`) and masked when one word is sensitive (`token`, `secret`, `password`, `pass`, `auth`, `authorization`, `cookie`, `credential`, `email`, `phone`, `iban`, …) or two neighbouring words are (`api key`, `private key`, `access key`, `postal address`, `home address`). The words of the personal data are masked as well, so the three languages hide the same field of a secret and of a person. Counts and names that only contain such a word stay readable: `promptTokens`, `passed`, `author`. External `cmon_trace` env values are sanitized to prevent log injection.
+5. **Security & hygiene:** Built-in `defaultRedact` masks sensitive field keys and the inline secrets that `redact-rules.tsv` describes: the bearer token of a header, a url that carries a user and a password, the token prefix of GitHub, the token prefix of OpenAI and the value of a password, secret or api key field (the words of the api key may be separated by a space, a dash or an underscore). TypeScript, Python and bash read this one file, so the three languages hide the same text; `test/redact-examples.tsv` holds inputs with the text each language must write, and the tests of all three run it. After `token:` a value is hidden only when it looks like a key (20 or more letters, digits or `._~+/=-`), so `approval token: local` stays readable; `token=` hides any value. A rule file that cannot be read or that breaks - a rule with the wrong number of columns, or a pattern that does not compile - turns every message into `[REDACTION FAILED]` instead of writing it unmasked, and the text of the broken rule never reaches the error output. A private key spans several lines, which the shared syntax cannot express: TypeScript and Python mask it in their code. A key is split into its words (`accessToken`, `access_token` and `access-token` all become `access token`) and masked when one word is sensitive (`token`, `secret`, `password`, `pass`, `auth`, `authorization`, `cookie`, `credential`, `email`, `phone`, `iban`, …) or two neighbouring words are (`api key`, `private key`, `access key`, `postal address`, `home address`). The words of the personal data are masked as well, so the three languages hide the same field of a secret and of a person. Counts and names that only contain such a word stay readable: `promptTokens`, `passed`, `author`. External `cmon_trace` env values are sanitized to prevent log injection.
 
 ## The size of the archive directory
 
@@ -138,7 +138,7 @@ line when it is created, names the rejected value, the levels it accepts and the
 run goes on with the default threshold - `INFO` on the console, `DEBUG` in the archive:
 
 ```text
-2026-12-09 20:14:33.512+01:00 | WARN     | svc:start:12 | simon | CMON_LOG_LEVEL has a value that is not a level: 'NOTICE' - the way out: set CMON_LOG_LEVEL to one of TRACE, DEBUG, INFO, SUCCESS, WARN, ERROR, SILENT | event=svc.log.level.rejected value=NOTICE known=TRACE,DEBUG,INFO,SUCCESS,WARN,ERROR,SILENT console_level=INFO file_level=DEBUG | cmon_trace=01J8ZC5M4K9W6R7T8Q9V0X1Y2Z
+2026-12-09 20:14:33.512+01:00 | WARN     | svc:start:12 | dev | CMON_LOG_LEVEL has a value that is not a level: 'NOTICE' - the way out: set CMON_LOG_LEVEL to one of TRACE, DEBUG, INFO, SUCCESS, WARN, ERROR, SILENT | event=svc.log.level.rejected value=NOTICE known=TRACE,DEBUG,INFO,SUCCESS,WARN,ERROR,SILENT console_level=INFO file_level=DEBUG | cmon_trace=01J8ZC5M4K9W6R7T8Q9V0X1Y2Z
 ```
 
 The step has the name `event=<program>.log.level.rejected`, so a monitor finds it by its name. The
@@ -154,7 +154,7 @@ set is written at the end of the text line and as a top-level field of a JSON li
 is not set is written nowhere:
 
 ```text
-2026-12-05 08:30:00.123+01:00 | INFO     | server:start:42 | simon | the request is served | cmon_trace=01J8ZC5M4K9W6R7T8Q9V0X1Y2Z | cmon_session=host:abc123 | cmon_task=task-7
+2026-12-05 08:30:00.123+01:00 | INFO     | server:start:42 | dev | the request is served | cmon_trace=01J8ZC5M4K9W6R7T8Q9V0X1Y2Z | cmon_session=host:abc123 | cmon_task=task-7
 ```
 
 The keys come from the environment (`cmon_session`, `cmon_task`, `cmon_request`) or from a
@@ -223,14 +223,14 @@ import { createLogger } from "@cmoniq/cmoniq-logging"
 
 const logger = createLogger({ name: "quotapus" })
 
-const error = new Error("the call failed", { cause: new Error("the board did not answer") })
+const error = new Error("the call failed", { cause: new Error("the remote service did not answer") })
 ;(error as NodeJS.ErrnoException).code = "ECONNREFUSED"
 
 logger.error(error)
 ```
 
 ```text
-2026-12-05 08:30:00.123+01:00 | ERROR    | quotapus:call:42 | simon | the call failed | err.name=Error err.message=the call failed err.code=ECONNREFUSED err.cause=Error: the board did not answer | cmon_trace=01J8ZC5M4K9W6R7T8Q9V0X1Y2Z
+2026-12-05 08:30:00.123+01:00 | ERROR    | quotapus:call:42 | dev | the call failed | err.name=Error err.message=the call failed err.code=ECONNREFUSED err.cause=Error: the remote service did not answer | cmon_trace=01J8ZC5M4K9W6R7T8Q9V0X1Y2Z
 ```
 
 The chain of the causes names at most five levels; a deeper chain ends with `<- ...`, so that a
@@ -249,7 +249,7 @@ logger.info("the call was refused", { event: "quotapus.call.refused" })
 ```
 
 ```text
-2026-12-05 08:30:00.123+01:00 | INFO     | quotapus:call:51 | simon | the call was refused | event=quotapus.call.refused | cmon_trace=01J8ZC5M4K9W6R7T8Q9V0X1Y2Z
+2026-12-05 08:30:00.123+01:00 | INFO     | quotapus:call:51 | dev | the call was refused | event=quotapus.call.refused | cmon_trace=01J8ZC5M4K9W6R7T8Q9V0X1Y2Z
 ```
 
 The bash family writes the same name with an option:
@@ -259,7 +259,7 @@ clog_error "the call failed" --event "quotapus.call.failed"
 ```
 
 ```text
-2026-12-05 08:30:00.123+01:00 | ERROR    | quotapus:call:42 | simon | the call failed | event=quotapus.call.failed | cmon_trace=01J8ZC5M4K9W6R7T8Q9V0X1Y2Z
+2026-12-05 08:30:00.123+01:00 | ERROR    | quotapus:call:42 | dev | the call failed | event=quotapus.call.failed | cmon_trace=01J8ZC5M4K9W6R7T8Q9V0X1Y2Z
 ```
 
 ### A wrong call in the bash family
@@ -339,6 +339,24 @@ The bash family has no outcome line: a script is one run, and the end line of th
 to avoid double-counting) and returns anonymous counts (`runs`, non-refusal `errors`, `refusals`,
 and the top 5 canonical `<program>.<subject>.<outcome>` problem event codes) within a lookback
 window (default 24 hours) without ever returning raw messages, file paths, or user fields.
+
+### Declaring a connection to another tool
+
+`connectTo(target, type)` stands in the function that calls another tool, `connectFrom(source, type)`
+in the function that reads what another tool provides:
+
+```ts
+import { connectFrom, connectTo } from "@cmoniq/cmoniq-logging"
+
+connectTo("reqcoon", "cli")
+connectFrom("rizzstructions", "file")
+connectTo(endpoint, "http", ["squirrelevant", "quotapus"]) // only the settings decide where it goes
+```
+
+Each connection has one small JSON file in `$XDG_STATE_HOME/cmoniq/connections` with `from`, `to`,
+`type` and the time of the call, written at most once an hour. The name of the own tool comes from the
+nearest `package.json`. An address keeps only its scheme, host and port. The record shows that a call
+was made, not that it worked. When the file cannot be written, the program goes on without an error.
 
 ## Testing
 

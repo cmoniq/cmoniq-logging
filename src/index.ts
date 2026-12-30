@@ -14,6 +14,7 @@ export {
   type CorrelationKey,
   type CorrelationKeys,
 } from "./correlation.js"
+export { connectFrom, connectTo } from "./connection-record.js"
 export { findTestFile, isTestFileName } from "./detect-test-run.js"
 export { newTraceId, sanitizeTraceId, hexToTrace, traceToHex } from "./trace.js"
 export {

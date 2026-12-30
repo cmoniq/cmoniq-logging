@@ -27,7 +27,7 @@ import { meetsLevel } from "./types.js"
 /** Classic directory name used when a caller explicitly passes `dir`. */
 export const CLOG_DIR_NAME = "_clog"
 /** The folder below the temp folder that takes the logs of test runs (SRQ-CLG-019). */
-const TEST_LOG_DIR_NAME = "cmon-logging-tests"
+export const TEST_LOG_DIR_NAME = "cmon-logging-tests"
 
 const SUMMARY_SUFFIX = "_csummary.log"
 

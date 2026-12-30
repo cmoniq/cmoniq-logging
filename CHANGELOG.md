@@ -2,6 +2,16 @@
 
 All notable changes to `@cmoniq/cmoniq-logging` are documented in this file.
 
+## 0.8.0 - 2026-12-30
+
+### Added
+
+- Add `connectTo(target, type)` and `connectFrom(source, type)` to declare in the code that a tool calls another tool or reads what it provides. Each connection leaves one small JSON file in `$XDG_STATE_HOME/cmoniq/connections`, written at most once an hour. An address keeps only its scheme, host and port, and a failed write never stops the program.
+
+### Documentation
+
+- Describe the connection declarations in `README.md` and use neutral names in the examples.
+
 ## 0.7.2 - 2026-12-30
 
 ### Changed

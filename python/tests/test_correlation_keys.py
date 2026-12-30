@@ -75,7 +75,7 @@ class TestCorrelationKeys(unittest.TestCase):
             now=lambda: AT,
             env=test_env(
                 cmon_trace="TRACE_J",
-                cmon_session="hmg70:s1",
+                cmon_session="host1:s1",
                 cmon_task="t-99",
             ),
             console=False,
@@ -86,7 +86,7 @@ class TestCorrelationKeys(unittest.TestCase):
         logger.info("json correlation")
         parsed = json.loads(Path(logger.archive_path).read_text(encoding="utf-8").strip())
         self.assertEqual(parsed["cmon_trace"], "TRACE_J")
-        self.assertEqual(parsed["cmon_session"], "hmg70:s1")
+        self.assertEqual(parsed["cmon_session"], "host1:s1")
         self.assertEqual(parsed["cmon_task"], "t-99")
         self.assertNotIn("cmon_request", parsed)
 
