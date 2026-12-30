@@ -142,14 +142,14 @@ export interface LoggerOptions {
   /** Rotate `<name>_csummary.log` to `*_csummary.1.log` when exceeding this size (default: 10 MiB; 0 disables). */
   maxSummaryBytes?: number
   /**
-   * Cap of the size of the archive directory of the program (default: 100 MiB; 0 disables the
-   * cap). Overrides `CMON_MAX_ARCHIVE_BYTES`. The oldest archives go first: the plain ones,
-   * then the `_WARN` ones, then the `_ERROR` ones.
+   * Cap of the size of the archive directory of the program (default: 1 GiB; 0 disables the
+   * cap). Overrides `CMON_MAX_ARCHIVE_BYTES`. The oldest archives go first, regardless of the
+   * outcome of the run.
    */
   maxArchiveBytes?: number
   /**
-   * Cap on the number of archive files retained per program (default: 2000; 0 disables the cap).
-   * Overrides `CMON_MAX_ARCHIVE_FILES`. Evicts plain -> `_WARN` -> `_ERROR`, oldest first.
+   * Cap on the number of archive files retained per program (default: 100000; 0 disables the cap).
+   * Overrides `CMON_MAX_ARCHIVE_FILES`. Evicts the oldest archives first, regardless of outcome.
    */
   maxArchiveFiles?: number
   /**

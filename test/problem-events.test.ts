@@ -85,6 +85,9 @@ test("collectProblemEventCounts filters outside 24h window and caps to top 5 sor
       programs: ["reqcoon"],
       now: "2026-12-23T12:00:00.000Z",
     })
+    // ERROR-level refusal (epsilon.denied) counts toward refusals only, never double-counted in errors.
+    assert.equal(summary.errors, 3)
+    assert.equal(summary.refusals, 4)
     assert.equal(summary.topProblemEvents.length, 5)
     assert.deepEqual(summary.topProblemEvents, [
       { event: "reqcoon.alpha.refused", count: 2 },

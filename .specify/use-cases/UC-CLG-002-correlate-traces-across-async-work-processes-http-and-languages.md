@@ -21,7 +21,7 @@ linked stream without callers threading metadata manually into every log stateme
 
 ## Actors
 
-a program of simon-workbench (primary) · the developer (stakeholder: performing trace inspection)
+a Cmoniq program (primary) · the developer (stakeholder: performing trace inspection)
 
 ## Trigger
 

@@ -18,10 +18,6 @@ const SCAN_CHUNK_BYTES = 64 * 1024
 const SUMMARY_SUFFIXES = ["_csummary.log", "_csummary.1.log"]
 /** The archive of a run that warned or failed: it is read more often, so it is kept longer (SRQ-CLG-005). */
 const FAILED_ARCHIVE = /_(WARN|ERROR|ERR)\.(log|jsonl)$/
-/** The archive of a run that warned: the cap evicts it after the plain ones. */
-const WARN_ARCHIVE = /_WARN\.(log|jsonl)$/
-/** The archive of a run that failed: the cap evicts it last. */
-const ERROR_ARCHIVE = /_(ERROR|ERR)\.(log|jsonl)$/
 
 /** The environment variable that caps the size of the archive directory of one program. */
 const MAX_ARCHIVE_BYTES_ENV = "CMON_MAX_ARCHIVE_BYTES"
@@ -29,15 +25,6 @@ const MAX_ARCHIVE_BYTES_ENV = "CMON_MAX_ARCHIVE_BYTES"
 const MAX_ARCHIVE_FILES_ENV = "CMON_MAX_ARCHIVE_FILES"
 /** A cap is a plain non-negative integer: anything else in the environment is a typo, not a cap. */
 const MAX_ARCHIVE_CAP_PATTERN = /^[0-9]+$/
-
-/** The tier of the archives the cap evicts first: the plain ones. */
-const TIER_PLAIN = 0
-/** The tier of the archives of the runs that warned: they go after the plain ones. */
-const TIER_WARN = 1
-/** The tier of the archives of the runs that failed: they go last. */
-const TIER_ERROR = 2
-/** The tiers of the eviction, in the order the cap empties them. */
-const EVICTION_TIERS = [TIER_PLAIN, TIER_WARN, TIER_ERROR]
 
 /** Anchored patterns matching ONLY the level column of family text lines, never message text. */
 const TEXT_ERROR_LINE = /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}\.\d{3}[+-]\d{2}:\d{2} \| ERROR    \| /
@@ -55,10 +42,10 @@ export const DEFAULT_KEEP_DAYS = 30
 export const DEFAULT_KEEP_FAILED_DAYS = 150
 export const DEFAULT_CLEANUP_INTERVAL_MS = 24 * 60 * 60 * 1000
 export const DEFAULT_MAX_SUMMARY_BYTES = 10 * 1024 * 1024
-/** The cap of the archive directory of one program: 100 MiB of archives, 0 disables the cap. */
-export const DEFAULT_MAX_ARCHIVE_BYTES = 100 * 1024 * 1024
-/** The cap of archive files in one program's log directory: 2000 files, 0 disables the cap. */
-export const DEFAULT_MAX_ARCHIVE_FILES = 2000
+/** The cap of the archive directory of one program: 1 GiB of archives, 0 disables the cap. */
+export const DEFAULT_MAX_ARCHIVE_BYTES = 1024 * 1024 * 1024
+/** The cap of archive files in one program's log directory: 100000 files, 0 disables the cap. */
+export const DEFAULT_MAX_ARCHIVE_FILES = 100_000
 
 export function escalateSeverity(current: RunSeverity, next: RunSeverity): RunSeverity {
   if (current === "ERROR" || next === "ERROR") return "ERROR"
@@ -192,13 +179,6 @@ interface ArchiveCandidate {
   readonly mtimeMs: number
 }
 
-/** The tier an archive is evicted in: the plain ones go first, the failed ones last. */
-function evictionTier(name: string): number {
-  if (ERROR_ARCHIVE.test(name)) return TIER_ERROR
-  if (WARN_ARCHIVE.test(name)) return TIER_WARN
-  return TIER_PLAIN
-}
-
 /** True for the files the cap may touch: the archives of the runs, never the summary. */
 function isEvictableArchive(name: string): boolean {
   if (isSummary(name)) return false
@@ -206,11 +186,11 @@ function isEvictableArchive(name: string): boolean {
 }
 
 /**
- * Evicts the archives of the oldest runs until the directory satisfies both `maxBytes` and `maxFiles`.
+ * Evicts the oldest archives first, regardless of the outcome of the run, until the directory
+ * satisfies both `maxBytes` and `maxFiles`.
  *
- * The plain archives go first, then the `_WARN` ones, then the `_ERROR` ones; inside a tier the
- * oldest file goes first. The summary is never evicted (it rotates by its size), and the archive
- * of the running session is spared: it is written to right now.
+ * Files of the same age go by code-point name. The summary is never evicted (it rotates by its
+ * size), and the archive of the running session is spared: it is written to right now.
  */
 function evictToArchiveCap(
   logDir: string,
@@ -247,20 +227,17 @@ function evictToArchiveCap(
   }
   const overCap = (): boolean => (maxBytes > 0 && total > maxBytes) || (maxFiles > 0 && fileCount > maxFiles)
   if (!overCap()) return
-  for (const tier of EVICTION_TIERS) {
-    const inTier = candidates.filter((candidate) => evictionTier(candidate.name) === tier)
-    // The name is compared by code point, so the order does not depend on the locale of the machine.
-    inTier.sort((a, b) => a.mtimeMs - b.mtimeMs || (a.name < b.name ? -1 : a.name > b.name ? 1 : 0))
-    for (const candidate of inTier) {
-      if (!overCap()) return
-      try {
-        unlinkSync(join(logDir, candidate.name))
-      } catch (err) {
-        if ((err as NodeJS.ErrnoException)?.code !== "ENOENT") throw err
-      }
-      total -= candidate.size
-      fileCount -= 1
+  // The name is compared by code point, so the order does not depend on the locale of the machine.
+  candidates.sort((a, b) => a.mtimeMs - b.mtimeMs || (a.name < b.name ? -1 : a.name > b.name ? 1 : 0))
+  for (const candidate of candidates) {
+    if (!overCap()) return
+    try {
+      unlinkSync(join(logDir, candidate.name))
+    } catch (err) {
+      if ((err as NodeJS.ErrnoException)?.code !== "ENOENT") throw err
     }
+    total -= candidate.size
+    fileCount -= 1
   }
 }
 
@@ -270,8 +247,8 @@ function evictToArchiveCap(
  * `cleanupIntervalMs` so high-frequency CLIs don't scan directories on every start.
  *
  * The same scan keeps the directory below `maxArchiveBytes` and `maxArchiveFiles` (0 disables
- * either cap): it evicts the oldest archives until the directory fits, the plain ones first.
- * `excludeName` names the archive of the running session, which is never evicted.
+ * either cap): it evicts the oldest archives first, regardless of the outcome of the run.
+ * `excludeName` names the archive of the running session, which is never deleted by age or cap.
  */
 export function cleanupOldArchives(
   logDir: string,
@@ -298,7 +275,7 @@ export function cleanupOldArchives(
       return
     }
     for (const name of entries) {
-      if ((!name.endsWith(".log") && !name.endsWith(".jsonl")) || isSummary(name)) {
+      if ((!name.endsWith(".log") && !name.endsWith(".jsonl")) || isSummary(name) || name === excludeName) {
         continue
       }
       const target = join(logDir, name)

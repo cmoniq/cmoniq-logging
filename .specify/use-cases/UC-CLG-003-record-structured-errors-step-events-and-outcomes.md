@@ -21,7 +21,7 @@ chains with stack traces kept in the archive rather than cluttering stderr.
 
 ## Actors
 
-a program of simon-workbench (primary) · the developer (stakeholder: performing trace inspection)
+a Cmoniq program (primary) · the developer (stakeholder: performing trace inspection)
 
 ## Trigger
 

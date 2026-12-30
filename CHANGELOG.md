@@ -2,6 +2,21 @@
 
 All notable changes to `@cmoniq/cmoniq-logging` are documented in this file.
 
+## 0.7.2 - 2026-12-30
+
+### Changed
+
+- Raise per-program log archive retention limits to 1 GiB and 100,000 files and evict the oldest archives first regardless of outcome across TypeScript, Python, and Bash.
+
+### Fixed
+
+- Preserve the archive of the active running session during both age-based cleanup and cap eviction across TypeScript, Python, and Bash.
+- Avoid double-counting `ERROR`-level refusals in `collectProblemEventCounts`.
+
+### Documentation
+
+- Document non-refusal error counts in `collectProblemEventCounts` and the 1 GiB / 100,000-file archive retention policy in `README.md`.
+
 ## 0.7.1 - 2026-12-28
 
 ### Changed

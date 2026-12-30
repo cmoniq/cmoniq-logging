@@ -18,15 +18,20 @@ const CLOCK_SKEW_GRACE_MS = 60 * 1000
 const SUMMARY_SUFFIX = "_csummary.log"
 const PULSE_EVENT_CODE_RE = /^[a-z0-9_-]+(?:\.[a-z0-9_-]+){2,4}$/
 
-const REFUSAL_OUTCOMES: ReadonlySet<string> = new Set(["refused", "denied"])
+const REFUSAL_OUTCOMES: ReadonlySet<string> = new Set(["refused", "denied", "blocked"])
 const PROBLEM_OUTCOMES: ReadonlySet<string> = new Set([
   "refused",
   "denied",
+  "blocked",
   "failed",
   "error",
   "unreachable",
   "timeout",
 ])
+
+function isRefusalOutcome(outcome: string): boolean {
+  return REFUSAL_OUTCOMES.has(outcome) || outcome.endsWith("_refused")
+}
 
 export interface ProblemEventCount {
   readonly event: string
@@ -130,7 +135,7 @@ function isTrackableProblemEvent(parsed: ParsedLogLine): parsed is ParsedLogLine
   if (!isValidEventName(parsed.event) || !PULSE_EVENT_CODE_RE.test(parsed.event)) return false
   if (isRunFinishedEvent(parsed.event)) return false
   const outcome = eventOutcomeOf(parsed.event)
-  return parsed.level === "ERROR" || parsed.level === "WARN" || PROBLEM_OUTCOMES.has(outcome)
+  return parsed.level === "ERROR" || parsed.level === "WARN" || PROBLEM_OUTCOMES.has(outcome) || outcome.endsWith("_refused")
 }
 
 /**
@@ -172,11 +177,14 @@ export function collectProblemEventCounts(options: CollectProblemEventsOptions =
         if (parsed.event && isRunFinishedEvent(parsed.event)) {
           runs += 1
         }
-        if (parsed.level === "ERROR") {
-          errors += 1
-        }
-        if (parsed.event && isValidEventName(parsed.event) && REFUSAL_OUTCOMES.has(eventOutcomeOf(parsed.event))) {
+        const isRefusal =
+          parsed.event !== undefined &&
+          isValidEventName(parsed.event) &&
+          isRefusalOutcome(eventOutcomeOf(parsed.event))
+        if (isRefusal) {
           refusals += 1
+        } else if (parsed.level === "ERROR") {
+          errors += 1
         }
         if (isTrackableProblemEvent(parsed)) {
           counts.set(parsed.event, (counts.get(parsed.event) ?? 0) + 1)

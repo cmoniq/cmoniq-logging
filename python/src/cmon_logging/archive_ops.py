@@ -23,10 +23,6 @@ _SCAN_CHUNK_BYTES = 64 * 1024
 _SUMMARY_SUFFIXES = ("_csummary.log", "_csummary.1.log")
 # The archive of a run that warned or failed is read more often, so it is kept longer (SRQ-CLG-005).
 _FAILED_ARCHIVE = re.compile(r"_(WARN|ERROR|ERR)\.(log|jsonl)$")
-# The archive of a run that warned: the cap evicts it after the plain ones.
-_WARN_ARCHIVE = re.compile(r"_WARN\.(log|jsonl)$")
-# The archive of a run that failed: the cap evicts it last.
-_ERROR_ARCHIVE = re.compile(r"_(ERROR|ERR)\.(log|jsonl)$")
 
 # The environment variable that caps the size of the archive directory of one program.
 _MAX_ARCHIVE_BYTES_ENV = "CMON_MAX_ARCHIVE_BYTES"
@@ -39,15 +35,6 @@ _MAX_ARCHIVE_CAP_PATTERN = re.compile(r"^[0-9]+$")
 #: for it, and the Python family does the same.
 _MAX_ARCHIVE_CAP_VALUE = 9007199254740991
 
-# The tier of the archives the cap evicts first: the plain ones.
-_TIER_PLAIN = 0
-# The tier of the archives of the runs that warned: they go after the plain ones.
-_TIER_WARN = 1
-# The tier of the archives of the runs that failed: they go last.
-_TIER_ERROR = 2
-# The tiers of the eviction, in the order the cap empties them.
-_EVICTION_TIERS = (_TIER_PLAIN, _TIER_WARN, _TIER_ERROR)
-
 # Anchored patterns matching ONLY the level column of family text lines, never message text.
 _TEXT_ERROR_LINE = re.compile(r"^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}\.\d{3}[+-]\d{2}:\d{2} \| ERROR    \| ")
 _TEXT_WARN_LINE = re.compile(r"^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}\.\d{3}[+-]\d{2}:\d{2} \| WARN     \| ")
@@ -56,10 +43,10 @@ DEFAULT_KEEP_DAYS = 30
 DEFAULT_KEEP_FAILED_DAYS = 150
 DEFAULT_CLEANUP_INTERVAL_MS = 24 * 60 * 60 * 1000
 DEFAULT_MAX_SUMMARY_BYTES = 10 * 1024 * 1024
-#: The cap of the archive directory of one program: 100 MiB of archives, 0 disables the cap.
-DEFAULT_MAX_ARCHIVE_BYTES = 100 * 1024 * 1024
-#: The cap on archive files in one program's log directory: 2000 files, 0 disables the cap.
-DEFAULT_MAX_ARCHIVE_FILES = 2000
+#: The cap of the archive directory of one program: 1 GiB of archives, 0 disables the cap.
+DEFAULT_MAX_ARCHIVE_BYTES = 1024 * 1024 * 1024
+#: The cap on archive files in one program's log directory: 100000 files, 0 disables the cap.
+DEFAULT_MAX_ARCHIVE_FILES = 100_000
 
 
 def escalate_severity(current: RunSeverity, nxt: RunSeverity) -> RunSeverity:
@@ -203,15 +190,6 @@ def resolve_max_archive_files(
     return value
 
 
-def _eviction_tier(name: str) -> int:
-    """Return the tier an archive is evicted in: the plain ones go first, the failed ones last."""
-    if _ERROR_ARCHIVE.search(name):
-        return _TIER_ERROR
-    if _WARN_ARCHIVE.search(name):
-        return _TIER_WARN
-    return _TIER_PLAIN
-
-
 def _is_evictable_archive(name: str) -> bool:
     """Return True for the files the cap may touch: the archives of the runs, never the summary."""
     if _is_summary(name):
@@ -225,11 +203,11 @@ def _evict_to_archive_cap(
     exclude_name: str | None = None,
     max_files: int = DEFAULT_MAX_ARCHIVE_FILES,
 ) -> None:
-    """Evict the archives of the oldest runs until the directory satisfies `max_bytes` and `max_files`.
+    """Evict the oldest archives first, regardless of the outcome of the run, until the directory
+    satisfies `max_bytes` and `max_files`.
 
-    The plain archives go first, then the `_WARN` ones, then the `_ERROR` ones; inside a tier the
-    oldest file goes first. The summary is never evicted (it rotates by its size), and the archive
-    of the running session is spared: it is written to right now.
+    Files of the same age go by name. The summary is never evicted (it rotates by its size),
+    and the archive of the running session is spared: it is written to right now.
     """
     try:
         entries = os.listdir(log_dir)
@@ -257,18 +235,16 @@ def _evict_to_archive_cap(
 
     if not over_cap():
         return
-    for tier in _EVICTION_TIERS:
-        in_tier = [c for c in candidates if _eviction_tier(c[0]) == tier]
-        in_tier.sort(key=lambda c: (c[2], c[0]))
-        for name, size, _mtime in in_tier:
-            if not over_cap():
-                return
-            try:
-                os.unlink(os.path.join(log_dir, name))
-            except FileNotFoundError:
-                pass
-            total -= size
-            file_count -= 1
+    candidates.sort(key=lambda c: (c[2], c[0]))
+    for name, size, _mtime in candidates:
+        if not over_cap():
+            return
+        try:
+            os.unlink(os.path.join(log_dir, name))
+        except FileNotFoundError:
+            pass
+        total -= size
+        file_count -= 1
 
 
 def cleanup_old_archives(
@@ -285,8 +261,8 @@ def cleanup_old_archives(
     older than `keep_failed_days`, throttled by `cleanup_interval_ms`.
 
     The same scan keeps the directory below `max_archive_bytes` and `max_archive_files` (0 disables
-    either cap): it evicts the oldest archives until the directory fits, the plain ones first.
-    `exclude_name` names the archive of the running session, which is never evicted.
+    either cap): it evicts the oldest archives first, regardless of the outcome of the run.
+    `exclude_name` names the archive of the running session, which is never deleted by age or cap.
     """
     if (keep_days <= 0 and max_archive_bytes <= 0 and max_archive_files <= 0) or not os.path.exists(log_dir):
         return
@@ -304,7 +280,7 @@ def cleanup_old_archives(
             return
 
         for name in entries:
-            if (not name.endswith(".log") and not name.endswith(".jsonl")) or _is_summary(name):
+            if (not name.endswith(".log") and not name.endswith(".jsonl")) or _is_summary(name) or name == exclude_name:
                 continue
             target = os.path.join(log_dir, name)
             try:

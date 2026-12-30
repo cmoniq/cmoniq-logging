@@ -11,7 +11,7 @@ ai_reason: "Written from the requirements that Simon approved on 2026-12-05, but
 
 ## Statement
 
-The code of the simon-workbench ecosystem shall write its logs through the shared logging library
+The code of the Cmoniq ecosystem shall write its logs through the shared logging library
 (cmon-logging), according to the global logging convention.
 
 ## Rationale

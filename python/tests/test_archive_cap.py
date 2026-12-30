@@ -44,26 +44,43 @@ def archive_bytes(directory: Path) -> int:
 
 
 class ArchiveCapTest(unittest.TestCase):
-    def test_cap_evicts_plain_archives_before_warn_and_warn_before_error(self) -> None:
+    def test_defaults_and_cap_evicts_oldest_archives_first_regardless_of_outcome(self) -> None:
+        self.assertEqual(DEFAULT_MAX_ARCHIVE_BYTES, 1024 * 1024 * 1024, "default byte cap is 1 GiB")
+        self.assertEqual(DEFAULT_MAX_ARCHIVE_FILES, 100_000, "default file-count cap is 100000")
+
         directory = Path(make_dir(self))
-        write_archive(directory, "20260101_000000_000_plain.log", 2000, 1)
-        write_archive(directory, "20260101_000000_000_warn_WARN.log", 2000, 1)
-        write_archive(directory, "20260101_000000_000_fail_ERROR.log", 2000, 1)
+        write_archive(directory, "20260101_000000_000_fail_ERROR.log", 2000, 3)
+        write_archive(directory, "20260102_000000_000_warn_WARN.log", 2000, 2)
+        write_archive(directory, "20260103_000000_000_plain.log", 2000, 1)
 
         cleanup_old_archives(str(directory), AT, 30, 0, 150, 2500)
 
         self.assertFalse(
-            Path(directory, "20260101_000000_000_plain.log").exists(), "the plain archive goes first"
+            Path(directory, "20260101_000000_000_fail_ERROR.log").exists(), "the oldest ERROR archive goes first"
         )
         self.assertFalse(
-            Path(directory, "20260101_000000_000_warn_WARN.log").exists(), "the WARN archive goes second"
+            Path(directory, "20260102_000000_000_warn_WARN.log").exists(), "the older WARN archive goes second"
         )
         self.assertTrue(
-            Path(directory, "20260101_000000_000_fail_ERROR.log").exists(), "the ERROR archive goes last"
+            Path(directory, "20260103_000000_000_plain.log").exists(), "the newest ordinary archive stays"
         )
         self.assertLessEqual(archive_bytes(directory), 2500, "the directory fits the cap")
 
-    def test_oldest_archive_of_a_tier_goes_first_and_same_age_goes_by_name(self) -> None:
+    def test_3000_error_archives_from_one_day_do_not_remove_newer_ordinary_archive(self) -> None:
+        directory = Path(make_dir(self))
+        for i in range(3000):
+            write_archive(directory, f"20260101_000000_{i:04d}_fail_ERROR.log", 64, 5)
+        write_archive(directory, "20260102_000000_000_plain.log", 64, 1)
+
+        cleanup_old_archives(str(directory), AT, 30, 0, 150)
+        self.assertTrue(Path(directory, "20260102_000000_000_plain.log").exists())
+        self.assertEqual(len([p for p in directory.iterdir() if p.suffix == ".log"]), 3001)
+
+        cleanup_old_archives(str(directory), AT, 30, 0, 150, DEFAULT_MAX_ARCHIVE_BYTES, None, 2000)
+        self.assertTrue(Path(directory, "20260102_000000_000_plain.log").exists())
+        self.assertEqual(len([p for p in directory.iterdir() if p.suffix == ".log"]), 2000)
+
+    def test_oldest_archive_goes_first_and_same_age_goes_by_name(self) -> None:
         directory = Path(make_dir(self))
         write_archive(directory, "20260101_000000_000_old.log", 1000, 5)
         write_archive(directory, "20260102_000000_000_new.log", 1000, 1)
@@ -78,33 +95,37 @@ class ArchiveCapTest(unittest.TestCase):
         )
 
         same_age = Path(make_dir(self))
-        write_archive(same_age, "20260101_000000_000_aaa.log", 1000, 2)
+        write_archive(same_age, "20260101_000000_000_aaa_ERROR.log", 1000, 2)
         write_archive(same_age, "20260101_000000_000_bbb.log", 1000, 2)
 
         cleanup_old_archives(str(same_age), AT, 30, 0, 150, 1500)
 
         self.assertFalse(
-            Path(same_age, "20260101_000000_000_aaa.log").exists(), "the first name goes first"
+            Path(same_age, "20260101_000000_000_aaa_ERROR.log").exists(), "the first name goes first regardless of outcome"
         )
         self.assertTrue(
             Path(same_age, "20260101_000000_000_bbb.log").exists(), "the second name stays"
         )
 
-    def test_summary_and_session_archive_survive_the_cap(self) -> None:
+    def test_summary_and_session_archive_survive_age_and_cap(self) -> None:
         directory = Path(make_dir(self))
-        write_archive(directory, "demo_csummary.log", 5000)
-        write_archive(directory, "session_host__abc.log", 5000)
+        write_archive(directory, "demo_csummary.log", 5000, 45)
+        write_archive(directory, "session_host__abc.log", 5000, 45)
+        write_archive(directory, "20260101_000000_000_expired.log", 500, 45)
         write_archive(directory, "20260101_000000_000_plain.log", 1000, 1)
 
         cleanup_old_archives(str(directory), AT, 30, 0, 150, 1000, "session_host__abc.log")
 
-        self.assertTrue(Path(directory, "demo_csummary.log").exists(), "the summary is never evicted")
+        self.assertTrue(Path(directory, "demo_csummary.log").exists(), "the summary is never deleted")
         self.assertTrue(
             Path(directory, "session_host__abc.log").exists(),
-            "the archive of the running session is never evicted",
+            "the archive of the running session survives both age deletion and cap",
         )
         self.assertFalse(
-            Path(directory, "20260101_000000_000_plain.log").exists(), "the other archive goes"
+            Path(directory, "20260101_000000_000_expired.log").exists(), "another expired archive goes by age"
+        )
+        self.assertFalse(
+            Path(directory, "20260101_000000_000_plain.log").exists(), "the other archive goes by cap"
         )
 
     def test_a_cap_beyond_the_safe_count_falls_back_to_the_default(self) -> None:
@@ -201,8 +222,8 @@ class ArchiveCapTest(unittest.TestCase):
     def test_cap_and_age_retention_work_together(self) -> None:
         directory = Path(make_dir(self))
         write_archive(directory, "20260101_000000_000_old.log", 1000, 40)
-        write_archive(directory, "20260101_000000_000_recent.log", 4000, 1)
-        write_archive(directory, "20260101_000000_000_recent_WARN.log", 4000, 1)
+        write_archive(directory, "20260101_000000_000_recent_WARN.log", 4000, 2)
+        write_archive(directory, "20260102_000000_000_recent.log", 4000, 1)
         write_archive(directory, "20260101_000000_000_old_ERROR.log", 1000, 200)
 
         cleanup_old_archives(str(directory), AT, 30, 0, 150, 5000)
@@ -214,29 +235,29 @@ class ArchiveCapTest(unittest.TestCase):
             Path(directory, "20260101_000000_000_old_ERROR.log").exists(), "the old ERROR archive goes by its age"
         )
         self.assertFalse(
-            Path(directory, "20260101_000000_000_recent.log").exists(), "the big plain archive goes by the cap"
+            Path(directory, "20260101_000000_000_recent_WARN.log").exists(), "the older WARN archive goes by the cap"
         )
         self.assertTrue(
-            Path(directory, "20260101_000000_000_recent_WARN.log").exists(), "the WARN archive stays"
+            Path(directory, "20260102_000000_000_recent.log").exists(), "the newer plain archive stays"
         )
 
-    def test_file_count_cap_evicts_excess_tiny_archives_by_tier(self) -> None:
+    def test_file_count_cap_evicts_oldest_tiny_archives_regardless_of_outcome(self) -> None:
         directory = Path(make_dir(self))
         write_archive(directory, "demo_csummary.log", 200, 1)
         write_archive(directory, "session_host__live.log", 200, 1)
-        write_archive(directory, "20260101_000000_000_plain_1.log", 200, 4)
-        write_archive(directory, "20260102_000000_000_plain_2.log", 200, 3)
-        write_archive(directory, "20260103_000000_000_warn_WARN.log", 200, 2)
-        write_archive(directory, "20260104_000000_000_fail_ERROR.log", 200, 1)
+        write_archive(directory, "20260101_000000_000_fail_ERROR.log", 200, 4)
+        write_archive(directory, "20260102_000000_000_warn_WARN.log", 200, 3)
+        write_archive(directory, "20260103_000000_000_plain_1.log", 200, 2)
+        write_archive(directory, "20260104_000000_000_plain_2.log", 200, 1)
 
         cleanup_old_archives(str(directory), AT, 30, 0, 150, 100000, "session_host__live.log", 3)
 
         self.assertTrue(Path(directory, "demo_csummary.log").exists())
         self.assertTrue(Path(directory, "session_host__live.log").exists())
-        self.assertFalse(Path(directory, "20260101_000000_000_plain_1.log").exists())
-        self.assertFalse(Path(directory, "20260102_000000_000_plain_2.log").exists())
-        self.assertTrue(Path(directory, "20260103_000000_000_warn_WARN.log").exists())
-        self.assertTrue(Path(directory, "20260104_000000_000_fail_ERROR.log").exists())
+        self.assertFalse(Path(directory, "20260101_000000_000_fail_ERROR.log").exists())
+        self.assertFalse(Path(directory, "20260102_000000_000_warn_WARN.log").exists())
+        self.assertTrue(Path(directory, "20260103_000000_000_plain_1.log").exists())
+        self.assertTrue(Path(directory, "20260104_000000_000_plain_2.log").exists())
         self.assertEqual(resolve_max_archive_files({}), DEFAULT_MAX_ARCHIVE_FILES)
         self.assertEqual(resolve_max_archive_files({"CMON_MAX_ARCHIVE_FILES": "500"}), 500)
         self.assertEqual(resolve_max_archive_files({"CMON_MAX_ARCHIVE_FILES": "0"}), 0)

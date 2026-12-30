@@ -97,7 +97,7 @@ Sink write/close failures are isolated (reported to `onSinkError` if provided) s
    - A run that owns its archive ends with one line, `event=<program>.run.finished outcome=ok|warn|error exit_code=… duration_ms=… warnings=… errors=… build_id=…`, in the archive and the summary but not on the console. It is INFO, or WARN when the run logged an error and ends with the exit code 0 - a failure its caller cannot see. The summary records INFO, SUCCESS, WARN and ERROR. Its caller is `<program>:finalize:0`, because the library writes it itself, not the code of the program.
    - **The build of the run**: `build_id` names the build the run was made of, so that a log can be correlated with the build that produced it. The identity is read once, when the logger is made, from the `build-identity.json` the build path writes next to the built code (the folder of the entry script) - a build that carries no such file is reported as `build_id=unknown`. The identity never comes from git, and a build that is replaced while the run is alive does not change what the run reports.
    - **The exit code**: pass it when the logger closes before the process ends - `log.close(code)` (TypeScript), `logger.close(code)` (Python). Without it, TypeScript takes `process.exitCode`, the close at the exit of the process takes the code the process ends with, Python's `with` takes it from `SystemExit` (any other exception is 1), and bash's EXIT trap takes `$?` (`finalize_clog <code>` from a trap of its own). A code nobody gave is written `exit_code=missing`.
-   - Plain archives are deleted after 30 days, `_WARN` and `_ERROR` archives after 150 days; the summary is never deleted by its age. Retention scans are throttled via `.last_cleanup` (`cleanupIntervalMs`, default 24 h) so high-frequency CLIs don't pay `readdir`/`stat` overhead on every invocation. The same scan keeps the directory below its size cap (`maxArchiveBytes`, default 100 MiB) and file-count cap (`maxArchiveFiles`, default 2000).
+   - Plain archives are deleted after 30 days, `_WARN` and `_ERROR` archives after 150 days; the summary and the archive of the running session are never deleted by age or by cap. Retention scans are throttled via `.last_cleanup` (`cleanupIntervalMs`, default 24 h) so high-frequency CLIs don't pay `readdir`/`stat` overhead on every invocation. The same scan keeps the directory below its size cap (`maxArchiveBytes`, default 1 GiB) and file-count cap (`maxArchiveFiles`, default 100000), evicting the oldest archives first regardless of outcome.
 4. **Canonical family line format (single-line safe):**
    ```text
    2026-12-05 08:30:00.123+01:00 | INFO     | server:start:42 | simon | server started | port=8080 | cmon_trace=01J8ZC5M4K9W6R7T8Q9V0X1Y2Z
@@ -112,20 +112,19 @@ folder long before its oldest archive is 30 days old. The family therefore caps 
 archive directory of one program - TypeScript, Python and bash alike:
 
 - **The cap:** `maxArchiveBytes` / `maxArchiveFiles` (TypeScript), `max_archive_bytes` /
-  `max_archive_files` (Python) - the total bytes (default 100 MiB, `104857600`) and file count
-  (default `2000`) the archives of the program may hold together; `0` disables either cap. The bash
+  `max_archive_files` (Python) - the total bytes (default 1 GiB, `1073741824`) and file count
+  (default `100000`) the archives of the program may hold together; `0` disables either cap. The bash
   family has no logger that could carry the option and reads both caps from the environment alone.
 - **The environment:** `CMON_MAX_ARCHIVE_BYTES` and `CMON_MAX_ARCHIVE_FILES` set the caps for every
   program of the run. A value that is not a non-negative integer falls back to the default, and so
   does a count beyond the largest the family holds exactly, so a typo in the environment never
   empties a log folder and the three languages agree on the same value. The option of the logger
   wins over the environment.
-- **The order of the eviction:** the oldest archives go first - the plain ones before the `_WARN`
-  ones, and the `_WARN` ones before the `_ERROR` and `_ERR` ones; inside a tier the oldest file
-  goes first, and files of the same age go by name.
+- **The order of the eviction:** the oldest archives go first, regardless of the outcome of the run
+  (plain, `_WARN`, `_ERROR`, or `_ERR`), and files of the same age go by code-point name.
 - **What is never evicted:** the summary (`*_csummary.log`, `*_csummary.1.log`), the archive of the
-  running session, and every file that is not an archive (`*.log`, `*.jsonl`) - `.gitignore`,
-  `.last_cleanup` and the rest stay.
+  running session (spared from both age deletion and cap eviction), and every file that is not an
+  archive (`*.log`, `*.jsonl`) - `.gitignore`, `.last_cleanup` and the rest stay.
 - **When:** in the same throttled scan that deletes the archives by their age (`cleanupIntervalMs`,
   default 24 h), so the cap is not paid for on every invocation of a high-frequency CLI. The bash
   family knows no throttle: its scan runs with the initialization of the log folder.
@@ -337,9 +336,9 @@ The bash family has no outcome line: a script is one run, and the end line of th
 ### Zero-PII problem-event aggregation
 
 `collectProblemEventCounts(options)` scans recent archives (reading `*_csummary.log` when present
-to avoid double-counting) and returns anonymous counts (`runs`, `errors`, `refusals`, and the top
-5 canonical `<program>.<subject>.<outcome>` problem event codes) within a lookback window (default
-24 hours) without ever returning raw messages, file paths, or user fields.
+to avoid double-counting) and returns anonymous counts (`runs`, non-refusal `errors`, `refusals`,
+and the top 5 canonical `<program>.<subject>.<outcome>` problem event codes) within a lookback
+window (default 24 hours) without ever returning raw messages, file paths, or user fields.
 
 ## Testing
 

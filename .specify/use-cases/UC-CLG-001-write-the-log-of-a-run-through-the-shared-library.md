@@ -15,14 +15,14 @@ ai_reason: "Focused from the original UC-CLG-001 during the Wave A requirements 
 
 ## Story
 
-A program of simon-workbench runs and writes log entries. Every line is redacted through redactor,
+A Cmoniq program runs and writes log entries. Every line is redacted through redactor,
 formatted in the canonical convention, written to the right scoped archive (per-run, shared session,
 or isolated test directory) and to the per-program summary log, without polluting working trees or
 leaving empty archives behind.
 
 ## Actors
 
-a program of simon-workbench (primary) · the developer (stakeholder: the reader of the log)
+a Cmoniq program (primary) · the developer (stakeholder: the reader of the log)
 
 ## Trigger
 

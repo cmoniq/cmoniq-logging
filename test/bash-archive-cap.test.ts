@@ -13,61 +13,80 @@ const test = (name: string, fn: (t: TestContext) => void | Promise<void>) =>
  * python/tests/test_archive_cap.py; the bash family keeps the same promise.
  */
 
-test("TST-CLG-021: the bash family caps the archive folder, the plain archives go first, then the _WARN ones, then the _ERROR and _ERR ones", (t) => {
+test("TST-CLG-021: the bash family caps the archive folder by age alone, regardless of outcome", (t) => {
   const scriptDir = makeDir(t)
   const script = writeBashScript(scriptDir, "cap.sh", ['init_clog "cap"'])
 
-  // The archives of a run that warned and of a run that failed, each in a folder of its own, so
-  // that the tier of the failed archives shows for the _ERROR name and for the _ERR name.
   const folders = ["error", "err"]
   for (const folder of folders) {
     const clogDir = join(scriptDir, folder, "_clog")
     mkdirSync(clogDir, { recursive: true })
-    writeBashArchive(clogDir, "20260101_000000_000_plain.log", 2000)
-    writeBashArchive(clogDir, "20260101_000000_000_warn_WARN.log", 2000)
-    writeBashArchive(clogDir, folder === "error" ? "20260101_000000_000_fail_ERROR.log" : "20260101_000000_000_fail_ERR.log", 2000)
+    const failedName = folder === "error" ? "20260101_000000_000_fail_ERROR.log" : "20260101_000000_000_fail_ERR.log"
+    writeBashArchive(clogDir, failedName, 2000, 3)
+    writeBashArchive(clogDir, "20260102_000000_000_warn_WARN.log", 2000, 2)
+    writeBashArchive(clogDir, "20260103_000000_000_plain.log", 2000, 1)
 
     runBash(script, { ...bashRootEnv(t, scriptDir), CMON_LOG_DIR: clogDir, CMON_MAX_ARCHIVE_BYTES: "2500" })
 
     const left = readdirSync(clogDir)
-    assert.ok(!left.includes("20260101_000000_000_plain.log"), "the plain archive goes first")
-    assert.ok(!left.includes("20260101_000000_000_warn_WARN.log"), "the _WARN archive goes second")
-    assert.ok(left.includes(folder === "error" ? "20260101_000000_000_fail_ERROR.log" : "20260101_000000_000_fail_ERR.log"), "the failed archive goes last")
+    assert.ok(!left.includes(failedName), "the oldest failed archive goes first")
+    assert.ok(!left.includes("20260102_000000_000_warn_WARN.log"), "the older _WARN archive goes second")
+    assert.ok(left.includes("20260103_000000_000_plain.log"), "the newest ordinary archive stays")
   }
 })
 
-test("TST-CLG-021: the bash family evicts the oldest archive of a tier first, and archives of the same age go by their name", (t) => {
+test("TST-CLG-021: in the bash family, 3000 _ERROR archives from one day do not remove a newer ordinary archive", (t) => {
   const scriptDir = makeDir(t)
   const clogDir = join(scriptDir, "_clog")
   mkdirSync(clogDir)
-  writeBashArchive(clogDir, "20260101_000000_000_old.log", 1000, 5)
+  for (let i = 0; i < 3000; i += 1) {
+    const pad = String(i).padStart(4, "0")
+    writeBashArchive(clogDir, `20260101_000000_${pad}_fail_ERROR.log`, 64, 5)
+  }
+  writeBashArchive(clogDir, "20260102_000000_000_plain.log", 64, 1)
+
+  const script = writeBashScript(scriptDir, "cap.sh", ['init_clog "cap"'])
+  runBash(script, { ...bashRootEnv(t, scriptDir), CMON_LOG_DIR: clogDir })
+  assert.ok(readdirSync(clogDir).includes("20260102_000000_000_plain.log"), "the newer ordinary archive survives under default caps")
+
+  runBash(script, { ...bashRootEnv(t, scriptDir), CMON_LOG_DIR: clogDir, CMON_MAX_ARCHIVE_FILES: "2000" })
+  assert.ok(readdirSync(clogDir).includes("20260102_000000_000_plain.log"), "the newer ordinary archive survives even under a 2000-file cap")
+})
+
+test("TST-CLG-021: the bash family evicts the oldest archive first, and archives of the same age go by their name", (t) => {
+  const scriptDir = makeDir(t)
+  const clogDir = join(scriptDir, "_clog")
+  mkdirSync(clogDir)
+  writeBashArchive(clogDir, "20260101_000000_000_old_ERROR.log", 1000, 5)
   writeBashArchive(clogDir, "20260102_000000_000_new.log", 1000, 1)
-  writeBashArchive(clogDir, "20260103_000000_000_aaa.log", 1000, 2)
+  writeBashArchive(clogDir, "20260103_000000_000_aaa_WARN.log", 1000, 2)
   writeBashArchive(clogDir, "20260103_000000_000_bbb.log", 1000, 2)
 
   runBash(writeBashScript(scriptDir, "cap.sh", ['init_clog "cap"']), { ...bashRootEnv(t, scriptDir), CMON_MAX_ARCHIVE_BYTES: "2500" })
 
   const left = readdirSync(clogDir)
-  assert.ok(!left.includes("20260101_000000_000_old.log"), "the oldest archive goes first")
-  assert.ok(!left.includes("20260103_000000_000_aaa.log"), "the archive of the same age with the smaller name goes first")
+  assert.ok(!left.includes("20260101_000000_000_old_ERROR.log"), "the oldest archive goes first")
+  assert.ok(!left.includes("20260103_000000_000_aaa_WARN.log"), "the archive of the same age with the smaller name goes first")
   assert.ok(left.includes("20260103_000000_000_bbb.log"), "the archive of the same age with the larger name is kept")
   assert.ok(left.includes("20260102_000000_000_new.log"), "the newest archive is kept")
 })
 
-test("TST-CLG-021: the bash family never evicts the summary nor the archive of the running session", (t) => {
+test("TST-CLG-021: the bash family never evicts the summary nor the archive of the running session by age or by cap", (t) => {
   const scriptDir = makeDir(t)
   const clogDir = join(scriptDir, "_clog")
   mkdirSync(clogDir)
-  writeBashArchive(clogDir, "demo_csummary.log", 5000)
-  writeBashArchive(clogDir, "session_host__abc.log", 5000)
-  writeBashArchive(clogDir, "20260101_000000_000_plain.log", 1000)
+  writeBashArchive(clogDir, "demo_csummary.log", 5000, 45)
+  writeBashArchive(clogDir, "session_host__abc.log", 5000, 45)
+  writeBashArchive(clogDir, "20260101_000000_000_expired.log", 500, 45)
+  writeBashArchive(clogDir, "20260101_000000_000_plain.log", 1000, 1)
 
   runBash(writeBashScript(scriptDir, "cap.sh", ['init_clog "cap"']), { ...bashRootEnv(t, scriptDir), CMON_MAX_ARCHIVE_BYTES: "1000", cmon_session: "host:abc" })
 
   const left = readdirSync(clogDir)
-  assert.ok(left.includes("demo_csummary.log"), "the summary is never evicted")
-  assert.ok(left.includes("session_host__abc.log"), "the archive of the running session is never evicted")
-  assert.ok(!left.includes("20260101_000000_000_plain.log"), "the other archive goes")
+  assert.ok(left.includes("demo_csummary.log"), "the summary is never deleted")
+  assert.ok(left.includes("session_host__abc.log"), "the archive of the running session survives both age deletion and cap")
+  assert.ok(!left.includes("20260101_000000_000_expired.log"), "another expired archive goes by age")
+  assert.ok(!left.includes("20260101_000000_000_plain.log"), "the other archive goes by cap")
 })
 
 test("TST-CLG-021: a cap of 0 disables the eviction of the bash family", (t) => {
@@ -86,12 +105,12 @@ test("TST-CLG-021: the bash family takes the cap from CMON_MAX_ARCHIVE_BYTES, an
   const script = writeBashScript(scriptDir, "cap.sh", ['echo "cap=[$(resolve_max_archive_bytes)]"'])
   const env = bashRootEnv(t, scriptDir)
 
-  assert.equal(runBashOutput(script, env), "cap=[104857600]", "no value means the default of 100 MiB")
+  assert.equal(runBashOutput(script, env), "cap=[1073741824]", "no value means the default of 1 GiB")
   assert.equal(runBashOutput(script, { ...env, CMON_MAX_ARCHIVE_BYTES: "4096" }), "cap=[4096]", "the environment sets the cap")
   assert.equal(runBashOutput(script, { ...env, CMON_MAX_ARCHIVE_BYTES: "0004096" }), "cap=[4096]", "zeros in front of the count are not octal")
   assert.equal(runBashOutput(script, { ...env, CMON_MAX_ARCHIVE_BYTES: "0" }), "cap=[0]", "a cap of 0 disables the eviction")
-  assert.equal(runBashOutput(script, { ...env, CMON_MAX_ARCHIVE_BYTES: "not a number" }), "cap=[104857600]", "a value that is no number falls back to the default")
-  assert.equal(runBashOutput(script, { ...env, CMON_MAX_ARCHIVE_BYTES: "-1" }), "cap=[104857600]", "a negative value falls back to the default")
+  assert.equal(runBashOutput(script, { ...env, CMON_MAX_ARCHIVE_BYTES: "not a number" }), "cap=[1073741824]", "a value that is no number falls back to the default")
+  assert.equal(runBashOutput(script, { ...env, CMON_MAX_ARCHIVE_BYTES: "-1" }), "cap=[1073741824]", "a negative value falls back to the default")
 })
 
 test("TST-CLG-021: a broken cap in the bash family keeps the archives that a small cap would evict", (t) => {
@@ -102,29 +121,28 @@ test("TST-CLG-021: a broken cap in the bash family keeps the archives that a sma
 
   runBash(writeBashScript(scriptDir, "cap.sh", ['init_clog "cap"']), { ...bashRootEnv(t, scriptDir), CMON_MAX_ARCHIVE_BYTES: "not a number" })
 
-  assert.ok(readdirSync(clogDir).includes("20260101_000000_000_plain.log"), "the default of 100 MiB keeps the archive")
+  assert.ok(readdirSync(clogDir).includes("20260101_000000_000_plain.log"), "the default of 1 GiB keeps the archive")
 })
 
-test("TST-CLG-021: the bash family caps the count of the archive files, the plain archives go first, then the _WARN ones, then the _ERROR and _ERR ones", (t) => {
+test("TST-CLG-021: the bash family caps the count of the archive files by age alone, regardless of outcome", (t) => {
   const scriptDir = makeDir(t)
   const script = writeBashScript(scriptDir, "cap.sh", ['init_clog "cap"'])
 
-  // The archives of a run that warned and of a run that failed, each in a folder of its own, so
-  // that the tier of the failed archives shows for the _ERROR name and for the _ERR name.
   const folders = ["error", "err"]
   for (const folder of folders) {
     const clogDir = join(scriptDir, folder, "_clog")
     mkdirSync(clogDir, { recursive: true })
-    writeBashArchive(clogDir, "20260101_000000_000_plain.log", 1000)
-    writeBashArchive(clogDir, "20260101_000000_000_warn_WARN.log", 1000)
-    writeBashArchive(clogDir, folder === "error" ? "20260101_000000_000_fail_ERROR.log" : "20260101_000000_000_fail_ERR.log", 1000)
+    const failedName = folder === "error" ? "20260101_000000_000_fail_ERROR.log" : "20260101_000000_000_fail_ERR.log"
+    writeBashArchive(clogDir, failedName, 1000, 3)
+    writeBashArchive(clogDir, "20260102_000000_000_warn_WARN.log", 1000, 2)
+    writeBashArchive(clogDir, "20260103_000000_000_plain.log", 1000, 1)
 
     runBash(script, { ...bashRootEnv(t, scriptDir), CMON_LOG_DIR: clogDir, CMON_MAX_ARCHIVE_FILES: "1" })
 
     const left = readdirSync(clogDir)
-    assert.ok(!left.includes("20260101_000000_000_plain.log"), "the plain archive goes first")
-    assert.ok(!left.includes("20260101_000000_000_warn_WARN.log"), "the _WARN archive goes second")
-    assert.ok(left.includes(folder === "error" ? "20260101_000000_000_fail_ERROR.log" : "20260101_000000_000_fail_ERR.log"), "the failed archive goes last")
+    assert.ok(!left.includes(failedName), "the oldest failed archive goes first")
+    assert.ok(!left.includes("20260102_000000_000_warn_WARN.log"), "the older _WARN archive goes second")
+    assert.ok(left.includes("20260103_000000_000_plain.log"), "the newest ordinary archive stays")
   }
 })
 
@@ -151,14 +169,14 @@ test("TST-CLG-021: the bash family takes the count cap from CMON_MAX_ARCHIVE_FIL
   const script = writeBashScript(scriptDir, "cap.sh", ['echo "cap=[$(resolve_max_archive_files)]"'])
   const env = bashRootEnv(t, scriptDir)
 
-  assert.equal(runBashOutput(script, env), "cap=[2000]", "no value means the default of 2000 files")
+  assert.equal(runBashOutput(script, env), "cap=[100000]", "no value means the default of 100000 files")
   assert.equal(runBashOutput(script, { ...env, CMON_MAX_ARCHIVE_FILES: "500" }), "cap=[500]", "the environment sets the cap")
   assert.equal(runBashOutput(script, { ...env, CMON_MAX_ARCHIVE_FILES: "0000500" }), "cap=[500]", "zeros in front of the count are not octal")
   assert.equal(runBashOutput(script, { ...env, CMON_MAX_ARCHIVE_FILES: "0" }), "cap=[0]", "a cap of 0 disables that cap")
-  assert.equal(runBashOutput(script, { ...env, CMON_MAX_ARCHIVE_FILES: "not a number" }), "cap=[2000]", "a value that is no number falls back to the default")
-  assert.equal(runBashOutput(script, { ...env, CMON_MAX_ARCHIVE_FILES: "-1" }), "cap=[2000]", "a negative value falls back to the default")
+  assert.equal(runBashOutput(script, { ...env, CMON_MAX_ARCHIVE_FILES: "not a number" }), "cap=[100000]", "a value that is no number falls back to the default")
+  assert.equal(runBashOutput(script, { ...env, CMON_MAX_ARCHIVE_FILES: "-1" }), "cap=[100000]", "a negative value falls back to the default")
   assert.equal(runBashOutput(script, { ...env, CMON_MAX_ARCHIVE_FILES: "9007199254740991" }), "cap=[9007199254740991]", "the largest count the family holds exactly is a cap")
-  assert.equal(runBashOutput(script, { ...env, CMON_MAX_ARCHIVE_FILES: "9007199254740992" }), "cap=[2000]", "a count beyond it falls back to the default, as the typescript family does")
+  assert.equal(runBashOutput(script, { ...env, CMON_MAX_ARCHIVE_FILES: "9007199254740992" }), "cap=[100000]", "a count beyond it falls back to the default, as the typescript family does")
 })
 
 test("TST-CLG-021: a count cap of 0 disables the eviction of the bash family, and the byte cap keeps its own", (t) => {
